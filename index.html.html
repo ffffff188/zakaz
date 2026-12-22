@@ -397,7 +397,7 @@ body.dense .stp button{height:28px;width:26px;font-size:16px}
         <thead><tr>
           <th class="ckh" aria-label="В заказ"></th><th data-s="n">Номенклатура</th><th data-s="abc">Рейтинг</th>
           <th class="num" data-s="st">Остаток</th><th class="num" data-s="mn">Мин – Макс</th>
-          <th class="num" data-s="sg">К заказу</th><th class="num" data-s="cs" title="Средний расход по остаткам">Расход/дн.</th><th class="num" data-s="q">Заказ</th><th class="num" data-s="p">Цена</th><th class="num" data-s="sum">Сумма</th>
+          <th class="num" data-s="sg">К заказу</th><th class="num" data-s="cs" title="Продаётся в день: по продажам из 1С, а где их нет — по остаткам">Расход/дн.</th><th class="num" data-s="q">Заказ</th><th class="num" data-s="p">Цена</th><th class="num" data-s="sum">Сумма</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -475,12 +475,12 @@ body.dense .stp button{height:28px;width:26px;font-size:16px}
     </div>
     <div class="card">
       <h2>Расчёт точки запаса</h2>
-      <div class="formula">Спрос в день = средние продажи за месяцы с продажами / 30<br>Мин = спрос × срок × (1 + коэф. вариации)<br>К заказу = Макс − остаток, если остаток ≤ Мин<br>Заказ = «к заказу», округлённое по настройке ниже</div>
+      <div class="formula">Коэф. вариации = СТАНДОТКЛОНП / СРЗНАЧ по месяцам<br>Спрос в день = средние продажи за месяц / 30<br>Мин остаток = спрос × дни поставки<br>Страховой запас = спрос × дни поставки × коэф. вариации<br>Мин = мин остаток + страховой запас<br>Макс = мин + средние продажи за месяц<br>К заказу = Макс − остаток, если остаток ≤ Мин<br>Заказ = «к заказу», округлённое по настройке ниже</div>
       <div class="row" id="leadOld"><label for="lead">Срок выполнения заказа, дн.</label><input type="number" id="lead" min="1" step="1" placeholder="из файла" style="width:120px"></div>
       <p class="mute" id="leadOldP" style="margin:0">Пусто — берётся колонка «План время выполнения заказа» из листа «Точка запаса».</p>
       <h2 style="font-size:17px;margin-top:16px">Максимум</h2>
       <label class="radio" hidden><input type="radio" name="mx" value="table" checked><span></span></label>
-      <p class="mute" style="margin:0">Как в таблице «Точка запаса»: Мин = спрос × срок + спрос × срок × коэф. вариации; Макс = Мин + срок (в днях).<br>По продажам из 1С: Мин считается так же, Макс = Мин + спрос в день × дни поставки.</p>
+      <p class="mute" style="margin:0">По умолчанию как в таблице «Точка запаса»: Макс = Мин + средние продажи за месяц. Меняется выше, в строке «Макс = мин +».</p>
       
       <div class="row" hidden><label for="period">Период между заказами, дн.</label><input type="number" id="period" min="1" step="1" style="width:120px"></div>
       <div class="row"><label for="rmode">Округление заказа</label>
@@ -530,7 +530,7 @@ function build(raw, set){
     if (avg === 0) return {hist:r[1]};
     const sd = Math.sqrt(vals.reduce((a,b) => a + (b - avg) ** 2, 0) / vals.length);
     const K = lead || r[2] || 12, J = avg / 30, L = J * K, mn = L + L * (sd / avg);
-    const mx = mn + K; /* как в «Точке запаса»: МАКС = МИН ТОЧКА ЗАПАСА + срок выполнения заказа (дн.) */
+    const mx = mn + avg; /* как в «Точке запаса»: МАКС ТОЧКА ЗАПАСА = МИН ТОЧКА ЗАПАСА + сред.прод. (за месяц) */
     return {hist:r[1], d:J, mn, mx, k:K, v:sd / avg};
   });
   const lpM = new Map();
@@ -624,7 +624,9 @@ function planLead(it, name, plan){
   return a > 0 ? {k:a, src:'item'} : b > 0 ? {k:b, src:'sup'} : c > 0 ? {k:c, src:'all'} : {k:it.k || it.kd || 12, src:'table'};
 }
 /** Пересчитывает МИН, МАКС и «к заказу» с учётом плана. Значения по таблице остаются в it.b. */
-const salesGone = it => !!it.s2 && !(it.st > 0) && it.s2.idle > 30;
+/** Сколько добавить к минимуму, чтобы получить максимум: продажи за месяц (как в «Точке запаса»), за срок поставки или за день. */
+const planTop = (J, K, kind) => kind === 'day' ? J : kind === 'lead' ? J * K : J * 30;
+const salesGone = it => !!it.s2 && !(it.st > 0) && it.s2.idle > 60;
 function planAdjust(items, sups, hist, plan, days, rmode, now){
   plan = plan || {}; now = now || Date.now();
   const stats = plan.fact ? planSupStats(hist) : null, FK = new Map(), kc = {};
@@ -636,14 +638,14 @@ function planAdjust(items, sups, hist, plan, days, rmode, now){
     it.kd = kd; it.pk = null; it.ps = null; it.cap = null; it.pl = null;
     if (plan.abc === 'sales'){ if (it.abc0 === undefined) it.abc0 = it.abc; it.abc = it.abc2 || it.abc0; } else if (it.abc0 !== undefined) it.abc = it.abc0;
     const useS = plan.src === 'sales' && it.s2 && it.s2.d > 0, D = useS ? it.s2.d : it.d, CV = useS ? it.s2.cv : (it.cv || 0), PL = planLead(it, sups[it.s].name, plan), K0 = PL.k;
-    /* не заказывать: лежит, но не продаётся 13 недель — или закончился и не продаётся больше месяца (сезон прошёл, товар вывели) */
-    if (plan.src === 'sales' && it.s2 && (it.st > 0 ? !(it.s2.d > 0) : salesGone(it))){ mn = 0; mx = 0; sg = null; }
+    /* не заказывать: лежит, но не продаётся 13 недель — или закончился и не продаётся больше двух месяцев (сезон прошёл, товар вывели) */
+    if (plan.src === 'sales' && it.s2 && (it.st > 0 ? !(it.s2.q > 0) : salesGone(it))){ mn = 0; mx = 0; sg = null; }
     else if (D > 0 && K0 > 0 && (b.mn != null || useS)){
       let K = K0; if (PL.src !== 'table' && it.k && PL.k !== it.k) it.pl = PL;
       if (stats && PL.src === 'table'){ const nm = sups[it.s].name; if (!FK.has(nm)) FK.set(nm, planFactK(nm, stats, days)); const f = FK.get(nm); if (f){ K = f.k; it.pk = f; } }
       const se = planSeasonK(it, K, plan.seasons, now); if (se) it.ps = se;
       const J = D * (se ? se.k : 1);
-      if (K !== it.k || se || useS){ mn = J * K * (1 + CV); mx = mn + (useS ? J * K : K); }
+      if (K !== it.k || se || useS || (plan.mxk && plan.mxk !== 'month')){ mn = J * K * (1 + CV); mx = mn + planTop(J, K, plan.mxk); }
       const s0 = it.st || 0;
       sg = s0 <= mn + 1e-9 ? mx - s0 : null;
       const sl = planShelf(it, plan.shelf);
@@ -685,14 +687,14 @@ function botAnswer(text, c){
   return HELP;
 }
 /* ===== Продажи по дням из 1С: спрос, коэффициент вариации, ABC внутри категорий ===== */
-/** sl = {days, from, full, nm, closed, rows:[[ключ, кол-во, выручка, прибыль, выручка для прибыли, дней на полке, вариация, периодов, по месяцам?, расход по закупке, день последней продажи]]}
-    Кол-во, выручка и дни — за последние days дней; прибыль — за закрытые месяцы closed; вариация — по месяцам, как в «Точке запаса» */
+/** sl = {days, from, full, nm, closed, rows:[[ключ, кол-во, выручка, прибыль, выручка для прибыли, дней на полке, вариация, периодов, по месяцам?, расход по закупке, день последней продажи, средние продажи за месяц]]}
+    Кол-во, выручка и дни — за последние days дней; прибыль — за закрытые месяцы closed; вариация и средние — по полным месяцам, как в «Точке запаса» */
 function salesStats(sl){
   if (!sl || !sl.rows || !sl.rows.length) return null;
   const m = new Map();
-  for (const [k, q, rev, gp, revc, inD, cv, nm, byM, , last] of sl.rows){
+  for (const [k, q, rev, gp, revc, inD, cv, nm, byM, , last, avg] of sl.rows){
     const days = Math.max(1, +inD || sl.days || 91), qq = +q || 0;
-    m.set(String(k), {q:qq, rev:+rev || 0, gp:gp === '' || gp == null ? null : +gp, revc:+revc || 0, days, d:Math.max(0, qq / days), cv:+cv || 0, nm:+nm || 0, byM:!!+byM, last:+last || 0, idle:+last ? Math.max(0, (sl.full || +last) - +last) : 0});
+    m.set(String(k), {q:qq, rev:+rev || 0, gp:gp === '' || gp == null ? null : +gp, revc:+revc || 0, days, d:avg == null ? Math.max(0, qq / days) : +avg / 30, cv:+cv || 0, nm:+nm || 0, byM:!!+byM, last:+last || 0, idle:+last ? Math.max(0, (sl.full || +last) - +last) : 0});
   }
   return m;
 }
@@ -965,7 +967,7 @@ function filtered(){
   const q = NK($('q').value), only = $('only').checked, os = $('onlySel').checked;
   let arr = curItems().filter(it => lrOk(it) && (!only || qty(it) > 0) && (!os || isSel(it)) && (!MS.r.size || MS.r.has(it.gr || '—')) && (!MS.g.size || MS.g.has(it.g || '—')) && (!MS.c.size || MS.c.has(it.c || '—')) && (!q || it.nk.includes(q) || NK(it.a).includes(q) || (q.length >= 5 && it.bc && it.bc.includes(q))) && (!LVL || (LVL === 'a' ? /^A/.test(it.abc || '') && lvlOf(it) !== 'ok' : lvlOf(it) === LVL)));
   const k = SORT.k, d = SORT.d;
-  const val = it => k === 'q' ? qty(it) : k === 'sum' ? qty(it) * (it.p || 0) : it[k];
+  const val = it => k === 'q' ? qty(it) : k === 'sum' ? qty(it) * (it.p || 0) : k === 'cs' && it.s2 ? it.s2.d : it[k];
   arr.sort((x, y) => {
     let a = val(x), b = val(y);
     if (k === 'g'){ return (x.g || 'я').localeCompare(y.g || 'я') * d || x.n.localeCompare(y.n); }
@@ -1032,7 +1034,7 @@ function rowHtml(it){
 <td class="num st" data-l="Остаток">${it.st == null ? '<span class="mute">—</span>' : nf(it.st)}</td>
 <td class="num mute mm" data-l="Мин – Макс">${it.mn == null ? '—' : nf(it.mn) + ' – ' + nf(it.mx)}</td>
 <td class="num sg" data-l="К заказу">${it.sg == null ? '—' : nf(it.sg)}</td>
-<td class="num cs" data-l="Расход в день"${it.cs != null ? ` title="Средний расход по остаткам за ${it.csn} дн."` : ''}>${it.cs != null ? `≈${fmtC(it.cs)} ${esc(it.u)}` : '—'}</td>
+<td class="num cs" data-l="Расход в день" title="${it.s2 ? `Средние продажи за месяц / 30, по продажам из 1С` : it.cs != null ? `Средний расход по остаткам за ${it.csn} дн.` : ''}">${it.s2 || it.cs != null ? `≈${fmtC(it.s2 ? it.s2.d : it.cs)} ${esc(it.u)}` : '—'}</td>
 <td class="num q" data-l="Заказ, ${esc(it.u)}"><span class="stp"><button type="button" class="stb" data-d="-1" aria-label="Меньше">−</button><input inputmode="decimal" aria-label="Количество" value="${q ? String(q).replace('.', ',') : ''}" placeholder="0"><button type="button" class="stb" data-d="1" aria-label="Больше">+</button></span> <span class="mute lg">${esc(it.u)}</span></td>
 <td class="num p" data-l="Цена">${it.p == null ? '—' : f2.format(it.p)}${priceArrow(it)}</td>
 <td class="num s" data-l="Сумма">${q && it.p ? rub(q * it.p) : ''}</td></tr>`;
@@ -2400,14 +2402,14 @@ $('dwB').addEventListener('change', e => { if (e.target.id === 'cDaysK') setItem
 $('dwB').addEventListener('click', e => { const b = e.target.closest('[data-dk]'), i = $('cDaysK'); if (!b || !i) return; const d = +b.dataset.dk; setItemDays(M.items[+i.dataset.i], d ? Math.max(1, Math.min(120, (leadVal(i.value) || 1) + d)) : 0); });
 function salesNote(it){
   const s = it.s2; if (!s || !RAW.sl) return '';
-  const K = salesK(it), mn2 = s.d * K * (1 + s.cv), mx2 = mn2 + s.d * K, b = it.b || {}, cost = s.gp == null ? 0 : s.revc - s.gp, o = oldAbc(it);
+  const K = salesK(it), mn2 = s.d * K * (1 + s.cv), mx2 = mn2 + planTop(s.d, K, OPLAN.mxk), b = it.b || {}, cost = s.gp == null ? 0 : s.revc - s.gp, o = oldAbc(it);
   return `<div class="sec"><h4>Таблица и продажи из 1С</h4><div class="cmp"><div class="ch"><span></span><span>По таблице</span><span>По продажам</span></div>
 <div><span>Спрос в день</span><span>${it.d == null ? '—' : fmtC(it.d)}</span><b>${fmtC(s.d)}</b></div>
 <div><span>Коэф. вариации${s.nm ? `<small>по продажам — за ${s.nm} ${s.byM ? 'мес.' : 'нед.'}</small>` : ''}</span><span>${it.cv == null ? '—' : fmtK(it.cv)}</span><b>${fmtK(s.cv)}</b></div>
 <div><span>Дни поставки</span><span>${it.k || '—'}</span><b>${K}</b></div>
 <div><span>Мин–макс</span><span>${b.mn == null ? '—' : nf(b.mn) + '–' + nf(b.mx)}</span><b>${salesGone(it) ? 'не заказывать' : s.d > 0 ? nf(Math.round(mn2 * 10) / 10) + '–' + nf(Math.round(mx2 * 10) / 10) : it.st > 0 ? 'не заказывать' : '—'}</b></div>
 <div><span>Рейтинг</span><span>${o ? rateHtml(o) : '—'}</span><b>${it.abc2 ? rateHtml(it.abc2) : '—'}</b></div></div>
-<p class="mute" style="margin:8px 0 0;font-size:12.5px">Продано ${nf(Math.round(s.q * 10) / 10)} ${esc(it.u)} за ${s.days} дн., когда товар был на полке · выручка ${rub(s.rev)}.${s.gp != null ? ` Прибыль за ${esc(RAW.sl.closed || 'период')}: ${rub(s.gp)}${cost > 0 ? ', наценка ' + Math.round(s.gp / cost * 100) + '%' : ''}.` : ''}${it.abcCat ? ` Рейтинг — среди товаров «${esc(it.abcCat)}».` : ''}${salesGone(it) ? ` Последняя продажа — ${dshort(s.last * 864e5)}, товара нет на складе.` : ''} Сейчас в расчёте: ${OPLAN.src === 'sales' ? 'продажи' : 'таблица'}.</p></div>`;
+<p class="mute" style="margin:8px 0 0;font-size:12.5px">Продано ${nf(Math.round(s.q * 10) / 10)} ${esc(it.u)} за последние ${RAW.sl.days} дн. · выручка ${rub(s.rev)}.${s.gp != null ? ` Прибыль за ${esc(RAW.sl.closed || 'период')}: ${rub(s.gp)}${cost > 0 ? ', наценка ' + Math.round(s.gp / cost * 100) + '%' : ''}.` : ''}${it.abcCat ? ` Рейтинг — среди товаров «${esc(it.abcCat)}».` : ''}${salesGone(it) ? ` Последняя продажа — ${dshort(s.last * 864e5)}, товара нет на складе.` : ''} Сейчас в расчёте: ${OPLAN.src === 'sales' ? 'продажи' : 'таблица'}.</p></div>`;
 }
 function salesCompare(){
   const seen = new Set(); let up = 0, dn = 0, eq = 0;
@@ -2415,12 +2417,14 @@ function salesCompare(){
   return {up, dn, eq};
 }
 function salesRows(){
-  if (!RAW.sl) return '<div class="prow"><div><b>Продажи из 1С</b><small>пока не загружены — нужна выгрузка «Продажи по дням»</small></div></div>' + leadRow();
+  if (!RAW.sl) return '<div class="prow"><div><b>Продажи из 1С</b><small>пока не загружены — нужна выгрузка «Продажи по дням»</small></div></div>' + leadRow() + maxRow();
   const c = salesCompare(), n = (RAW.sl.rows || []).length;
-  return `<div class="prow"><div><b>Мин и макс считать</b><small>спрос — за последние ${RAW.sl.days} дн. (по ${dshort(RAW.sl.full * 864e5)}), вариация — по месяцам, сейчас их ${RAW.sl.nm}; товаров с продажами: ${fM.format(n)}. По продажам запас больше у ${fM.format(c.up)}, меньше у ${fM.format(c.dn)}, примерно так же у ${fM.format(c.eq)} товаров.</small></div><select id="pSrc" aria-label="Источник для мин и макс"><option value="table"${OPLAN.src !== 'sales' ? ' selected' : ''}>по «Точке запаса»</option><option value="sales"${OPLAN.src === 'sales' ? ' selected' : ''}>по продажам из 1С</option></select></div>
-${leadRow()}<div class="prow"><div><b>Рейтинг ABC</b><small>по продажам — внутри категории классификатора: выручка, прибыль, количество; 80 / 15 / 5 %</small></div><select id="pAbc" aria-label="Источник рейтинга"><option value="class"${OPLAN.abc !== 'sales' ? ' selected' : ''}>из классификатора</option><option value="sales"${OPLAN.abc === 'sales' ? ' selected' : ''}>по продажам</option></select></div>`;
+  return `<div class="prow"><div><b>Мин и макс считать</b><small>формулы одинаковые — как в «Точке запаса». По продажам месяцы берутся сразу из 1С, сейчас полных месяцев ${RAW.sl.nm}; товаров с продажами: ${fM.format(n)}. По продажам запас больше у ${fM.format(c.up)}, меньше у ${fM.format(c.dn)}, примерно так же у ${fM.format(c.eq)} товаров.</small></div><select id="pSrc" aria-label="Источник для мин и макс"><option value="table"${OPLAN.src !== 'sales' ? ' selected' : ''}>по «Точке запаса»</option><option value="sales"${OPLAN.src === 'sales' ? ' selected' : ''}>по продажам из 1С</option></select></div>
+${leadRow()}${maxRow()}<div class="prow"><div><b>Рейтинг ABC</b><small>по продажам — внутри категории классификатора: выручка, прибыль, количество; 80 / 15 / 5 %</small></div><select id="pAbc" aria-label="Источник рейтинга"><option value="class"${OPLAN.abc !== 'sales' ? ' selected' : ''}>из классификатора</option><option value="sales"${OPLAN.abc === 'sales' ? ' selected' : ''}>по продажам</option></select></div>`;
 }
 const cntPos = o => Object.values(o || {}).filter(v => +v > 0).length;
+const MXK = [['month', 'средние продажи за месяц'], ['lead', 'продажи за дни поставки'], ['day', 'продажи за 1 день']];
+const maxRow = () => `<div class="prow"><div><b>Макс = мин +</b><small>за месяц — как в «Точке запаса»; чем меньше прибавка, тем меньше и чаще заказы</small></div><select id="pMax" aria-label="Что прибавлять к минимуму">${MXK.map(([k, n]) => `<option value="${k}"${(OPLAN.mxk || 'month') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
 function leadRow(){
   const n = cntPos(OPLAN.leads), m = cntPos(OPLAN.leadi);
   return `<div class="prow leadrow"><div><b>Дни поставки</b><small>общий срок для всех; пусто — ${OPLAN.fact ? 'по факту прихода, а где его нет — ' : ''}из «Точки запаса».${n ? ` Поставщиков со своим сроком: ${fM.format(n)}.` : ''}${m ? ` Товаров со своим сроком: ${fM.format(m)} <button type="button" class="lnk" id="pLeadI">показать</button>` : ' Для одного товара срок меняется в его карточке.'}</small></div><span class="row" style="margin:0;gap:6px"><input type="number" id="pLead" min="1" max="120" step="1" inputmode="numeric" value="${+OPLAN.lead0 || ''}" placeholder="из таблицы" aria-label="Дни поставки для всех" style="width:130px"> дн.<button type="button" class="btn sm" id="pLeadS">По поставщикам</button></span></div>`;
@@ -2475,6 +2479,7 @@ function openAbc(c){
 $('v-data').addEventListener('change', e => {
   if (e.target.id === 'pSrc'){ OPLAN.src = e.target.value; savePlan(); toast(OPLAN.src === 'sales' ? 'Мин и макс считаются по продажам из 1С' : 'Мин и макс — по «Точке запаса»'); }
   if (e.target.id === 'pLead'){ OPLAN.lead0 = leadVal(e.target.value); savePlan(); toast(OPLAN.lead0 ? `Дни поставки для всех: ${OPLAN.lead0}` : 'Дни поставки — из «Точки запаса»'); }
+  if (e.target.id === 'pMax'){ OPLAN.mxk = e.target.value; savePlan(); toast('Макс = мин + ' + MXK.find(x => x[0] === OPLAN.mxk)[1]); }
   if (e.target.id === 'pAbc'){ OPLAN.abc = e.target.value; savePlan(); toast(OPLAN.abc === 'sales' ? 'Рейтинг — по продажам внутри категорий' : 'Рейтинг — из классификатора'); }
 });
 $('an').addEventListener('click', e => { const b = e.target.closest('[data-abck]'); if (b) openAbc(ABCD[+b.dataset.abck]); if (e.target.id === 'abcAll'){ ABCALL = true; const y = scrollY; renderAn(); scrollTo(0, y); } });
