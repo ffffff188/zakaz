@@ -252,9 +252,6 @@ tr.off td.sg{color:var(--mute);font-weight:500}
 .supsel{display:block;max-width:100%;min-height:34px;margin-top:5px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px}
 .supsel.alt{border-color:var(--teal);color:var(--teal);font-weight:600}
 #bulkSup{min-height:36px;font-size:14px;max-width:100%}
-.mxl{font-weight:500;font-size:13.5px;color:var(--mute)}
-#mxDays{width:68px;min-height:36px;font-size:14px;padding:4px 8px;font-weight:600;color:var(--ink)}
-#mxSel{min-height:36px;font-size:14px;max-width:100%;color:var(--ink);font-weight:600}
 td.ck{width:38px;padding-right:0}
 td.ck input,.selbar input{width:22px;height:22px;accent-color:var(--teal);cursor:pointer;margin:0}
 tr.sel{background:color-mix(in srgb,var(--teal) 9%,transparent)}
@@ -388,8 +385,6 @@ body.dense .stp button{height:28px;width:26px;font-size:16px}
       <button type="button" class="btn sm" id="favBtn">★ Мои списки</button>
       <label class="chk" title="Заказанное и ещё не пришедшее вычитается из «к заказу»"><input type="checkbox" id="trChk"> Учитывать в пути</label>
       <select id="bulkSup" aria-label="Заказать выбранные у поставщика" hidden></select>
-      <label class="chk mxl" hidden>Максимум <select id="mxSel" aria-label="Как считать максимум"><option value="table">как в таблице</option><option value="cycle">по спросу</option></select></label>
-      <label class="chk mxl" id="mxDaysL">на <input type="number" id="mxDays" min="1" step="1" inputmode="numeric" aria-label="Период между заказами, дней"> дн.</label>
       <span class="info" id="selInfo"></span>
     </div>
     <div class="scroll">
@@ -397,7 +392,7 @@ body.dense .stp button{height:28px;width:26px;font-size:16px}
         <thead><tr>
           <th class="ckh" aria-label="В заказ"></th><th data-s="n">Номенклатура</th><th data-s="abc">Рейтинг</th>
           <th class="num" data-s="st">Остаток</th><th class="num" data-s="mn">Мин – Макс</th>
-          <th class="num" data-s="sg">К заказу</th><th class="num" data-s="cs" title="Средний расход по остаткам">Расход/дн.</th><th class="num" data-s="q">Заказ</th><th class="num" data-s="p">Цена</th><th class="num" data-s="sum">Сумма</th>
+          <th class="num" data-s="sg">К заказу</th><th class="num" data-s="cs" title="Продаётся в день: по продажам из 1С, а где их нет — по остаткам">Расход/дн.</th><th class="num" data-s="q">Заказ</th><th class="num" data-s="p">Цена</th><th class="num" data-s="sum">Сумма</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -474,15 +469,9 @@ body.dense .stp button{height:28px;width:26px;font-size:16px}
       <p class="mute" id="warn"></p>
     </div>
     <div class="card">
-      <h2>Расчёт точки запаса</h2>
-      <div class="formula">Спрос в день = средние продажи за месяцы с продажами / 30<br>Мин = спрос × срок × (1 + коэф. вариации)<br>К заказу = Макс − остаток, если остаток ≤ Мин<br>Заказ = «к заказу», округлённое по настройке ниже</div>
-      <div class="row" id="leadOld"><label for="lead">Срок выполнения заказа, дн.</label><input type="number" id="lead" min="1" step="1" placeholder="из файла" style="width:120px"></div>
-      <p class="mute" id="leadOldP" style="margin:0">Пусто — берётся колонка «План время выполнения заказа» из листа «Точка запаса».</p>
-      <h2 style="font-size:17px;margin-top:16px">Максимум</h2>
-      <label class="radio" hidden><input type="radio" name="mx" value="table" checked><span></span></label>
-      <p class="mute" style="margin:0">Как в таблице «Точка запаса»: Мин = спрос × срок + спрос × срок × коэф. вариации; Макс = Мин + срок (в днях).<br>По продажам из 1С: Мин считается так же, Макс = Мин + спрос в день × дни поставки.</p>
-      
-      <div class="row" hidden><label for="period">Период между заказами, дн.</label><input type="number" id="period" min="1" step="1" style="width:120px"></div>
+      <h2>Точка запаса</h2>
+      <div class="formula">Мин = колонка «МИН ТОЧКА ЗАПАСА»<br>Макс = колонка «МАКС ТОЧКА ЗАПАСА»<br>К заказу = Макс − остаток, если остаток ≤ Мин<br>Заказ = «к заказу», округлённое по настройке ниже</div>
+      <p class="mute" style="margin:0">Мин и макс берутся готовыми числами из файла «Точка запаса», приложение их не меняет. Чтобы изменить срок или формулу, правьте файл и нажмите «Обновить из таблицы». Товара нет в файле — приложение его не предлагает.</p>
       <div class="row"><label for="rmode">Округление заказа</label>
         <select id="rmode"><option value="even">Вверх до чётного: 2, 4, 6…</option><option value="up">Вверх до целого</option><option value="none">Без округления</option></select></div>
     </div>
@@ -494,7 +483,13 @@ body.dense .stp button{height:28px;width:26px;font-size:16px}
 <script id="core">
 /* Чистый расчёт без DOM: распознавание листов, извлечение, расчёт мин/макс и заказа */
 const ROLES = {nom:'Номенклатура', ost:'Остатки', tz:'Точка запаса', pr:'Прайс', abc:'ABC', kl:'Классификатор'};
-const NK = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const NKM = new Map();   // ключ имени считается один раз: одних и тех же строк здесь сотни тысяч
+const NK = s => {
+  if (typeof s !== 'string') s = String(s ?? '');
+  let v = NKM.get(s); if (v !== undefined) return v;
+  if (NKM.size > 3e5) NKM.clear();
+  NKM.set(s, v = s.trim().replace(/\s+/g, ' ').toLowerCase()); return v;
+};
 function toNum(v){
   if (typeof v === 'number') return isFinite(v) ? v : null;
   if (typeof v === 'string'){ const t = v.replace(/[\s\u00a0\u202f]/g,'').replace(',', '.'); if (t !== '' && !isNaN(+t)) return +t; }
@@ -507,14 +502,15 @@ function phoneOf(s){
 function shortName(s){ return String(s).replace(/\s*\(\+?[78]\d{10}\)\s*$/,'').trim(); }
 /* mode: 'even' — вверх до чётного (2, 4, 6…), 'up' — вверх до целого (кг до 0,1), 'none' — как посчитано */
 function roundQty(x, unit, mode){
-  if (x == null || mode === 'none' || mode === false) return x;
+  if (x == null) return x;
+  if (mode === 'none' || mode === false) return Math.round(x * 1000) / 1000;
   if (mode === 'up' || mode === true) return NK(unit) === 'кг' ? Math.ceil(x * 10 - 1e-9) / 10 : Math.ceil(x - 1e-9);
   return Math.ceil(x / 2 - 1e-9) * 2;
 }
 function build(raw, set){
   const first = (arr, kf, vf) => { const m = new Map(); for (const r of arr){ const k = kf(r); if (k && !m.has(k)) m.set(k, vf(r)); } return m; };
   /* сначала точное совпадение имени, как ВПР; затем — без учёта лишних пробелов */
-  const dual = (arr, kf, vf) => { const ex = first(arr, r => String(kf(r) ?? '').toLowerCase(), vf), nm = first(arr, r => NK(kf(r)), vf); return {get:n => ex.has(String(n).toLowerCase()) ? ex.get(String(n).toLowerCase()) : nm.get(NK(n)), has:n => ex.has(String(n).toLowerCase()) || nm.has(NK(n))}; };
+  const dual = (arr, kf, vf) => { const ex = first(arr, r => String(kf(r) ?? '').toLowerCase(), vf), nm = first(arr, r => NK(kf(r)), vf); return (lc, nk) => { const v = ex.get(lc); return v !== undefined || ex.has(lc) ? v : nm.get(nk); }; };
   const ostN = dual(raw.ost || [], r => r[1], r => r), ostA = first(raw.ost || [], r => NK(r[0]), r => r);
   const bcA = new Map(); for (const [a, b] of raw.bc || []){ const k = NK(a); if (k && b) bcA.set(k, bcA.has(k) ? bcA.get(k) + ';' + b : String(b)); }
   const prN = dual(raw.pr || [], r => r[0], r => r[1]);
@@ -522,16 +518,10 @@ function build(raw, set){
   const abcA = first(raw.abc || [], r => NK(r[0]), r => r[2]), slA = salesStats(raw.sl);
   const klA = first(raw.kl || [], r => NK(r[0]), r => r);
   const tz = raw.tz || {months:[], rows:[]};
-  const lead = +set.lead > 0 ? +set.lead : null;
   const tzN = dual(tz.rows, r => r[0], r => {
-    const vals = r[1].filter(v => v != null);
-    if (!vals.length) return {hist:r[1]};
-    const avg = vals.reduce((a,b) => a + b, 0) / vals.length;
-    if (avg === 0) return {hist:r[1]};
-    const sd = Math.sqrt(vals.reduce((a,b) => a + (b - avg) ** 2, 0) / vals.length);
-    const K = lead || r[2] || 12, J = avg / 30, L = J * K, mn = L + L * (sd / avg);
-    const mx = mn + K; /* как в «Точке запаса»: МАКС = МИН ТОЧКА ЗАПАСА + срок выполнения заказа (дн.) */
-    return {hist:r[1], d:J, mn, mx, k:K, v:sd / avg};
+    /* мин и макс — только готовые числа из колонок «МИН ТОЧКА ЗАПАСА» и «МАКС ТОЧКА ЗАПАСА»; спрос и вариация — для показа */
+    const vals = r[1].filter(v => v != null), avg = vals.length ? vals.reduce((a,b) => a + b, 0) / vals.length : 0, has = r[3] != null && r[4] != null;
+    return {hist:r[1], mn:has ? r[3] : null, mx:has ? r[4] : null, k:r[2] || null, d:avg ? avg / 30 : null, v:avg ? Math.sqrt(vals.reduce((a,b) => a + (b - avg) ** 2, 0) / vals.length) / avg : null};
   });
   const lpM = new Map();
   for (const [ls, ln, lpr, lt] of raw.lp || []){ const k = NK(ls) + '\u0001' + NK(ln), o = lpM.get(k); if (lpr != null && (!o || (+lt || 0) >= (o[1] || 0))) lpM.set(k, [+lpr, +lt || null]); }
@@ -539,15 +529,15 @@ function build(raw, set){
   let seq = 0;
   const items = (raw.nom || []).map(([s, a, n, pc, lt]) => {
     if (!supIdx.has(s)){ supIdx.set(s, sups.length); sups.push({name:s, short:shortName(s), phone:phoneOf(s), items:[]}); }
-    const si = supIdx.get(s), nk = NK(n);
-    const o = ostN.get(n) || (a && ostA.get(NK(a))), k = klA.get(NK(a)), t = tzN.get(n);
+    const si = supIdx.get(s), nk = NK(n), lc = String(n).toLowerCase(), ak = NK(a);
+    const o = ostN(lc, nk) || (a && ostA.get(ak)), k = klA.get(ak), t = tzN(lc, nk);
     const st = o ? o[3] : null, unit = (o && o[2]) || (k && k[4]) || 'шт';
     let sg = null;
     if (t && t.mn != null){ const s0 = st || 0; if (s0 <= t.mn + 1e-9) sg = t.mx - s0; }
-    const it = {i:seq++, s:si, a, n, nk, gr:k ? k[1] : '', g:k ? k[2] : '', c:k ? k[3] : '', abc:abcA.get(NK(a)) || '', u:unit, st,
-      mn:t ? t.mn : null, mx:t ? t.mx : null, d:t ? t.d : null, k:t ? t.k : null, cv:t ? t.v : null, hist:t ? t.hist : null, sg, sq:roundQty(sg, unit, set.rmode || 'even'), p:prN.has(n) ? prN.get(n) : null, pc:+pc || 0, lt:+lt || null, rp:rtN.has(n) ? rtN.get(n) : null, bc:(o && o[4] ? String(o[4]) : '') || bcA.get(NK(a)) || ''};
+    const it = {i:seq++, s:si, a, n, nk, gr:k ? k[1] : '', g:k ? k[2] : '', c:k ? k[3] : '', abc:abcA.get(ak) || '', u:unit, st,
+      mn:t ? t.mn : null, mx:t ? t.mx : null, d:t ? t.d : null, k:t ? t.k : null, cv:t ? t.v : null, hist:t ? t.hist : null, sg, sq:roundQty(sg, unit, set.rmode || 'even'), p:prN(lc, nk) ?? null, pc:+pc || 0, lt:+lt || null, rp:rtN(lc, nk) ?? null, bc:(o && o[4] ? String(o[4]) : '') || bcA.get(ak) || ''};
     { const L = lpM.get(NK(s) + '\u0001' + nk); if (L){ it.lp = L[0]; it.lpt = L[1]; } }
-    it.s2 = slA ? slA.get(NK(a)) || slA.get(nk) || null : null;
+    it.s2 = slA ? slA.get(ak) || slA.get(nk) || null : null;
     sups[si].items.push(it.i);
     if (!byName.has(nk)) byName.set(nk, []); byName.get(nk).push(it.i);
     return it;
@@ -583,70 +573,12 @@ function planSupStats(hist){
   }
   return m;
 }
-/** Срок в расчёте = приход по факту + дни до следующего заказа (по графику поставщика или по истории). */
-function planFactK(name, stats, days){
-  const r = stats.get(name); if (!r || r.lead == null) return null;
-  const d = [...new Set((days || {})[name] || [])].sort((a, b) => a - b);
-  let cyc = null, src = '';
-  if (d.length){ cyc = d.length === 1 ? 7 : Math.max(...d.map((x, i) => i ? x - d[i - 1] : 7 - d[d.length - 1] + d[0])); src = 'график'; }
-  else if (r.gap != null){ cyc = Math.max(1, Math.round(r.gap)); src = 'история'; }
-  if (cyc == null) return null;
-  return {k:Math.max(1, Math.round(r.lead + cyc)), lead:r.lead, cyc, src, n:r.leads.length};
-}
-/** Ближайший (текущий или будущий) промежуток дат сезона «дд.мм – дд.мм». */
-function planSeasonRange(s, now){
-  const dm = (v, y) => { const m = String(v || '').match(/^(\d{1,2})\.(\d{1,2})/); return m ? new Date(y, +m[2] - 1, +m[1]).getTime() : null; };
-  const y = new Date(now).getFullYear();
-  for (const yy of [y - 1, y, y + 1]){
-    const a = dm(s.from, yy); let b = dm(s.to, yy);
-    if (a == null || b == null) return null;
-    if (b < a) b = dm(s.to, yy + 1);
-    b += 864e5 - 1;
-    if (b >= now) return [a, b];
-  }
-  return null;
-}
-/** Коэффициент спроса: сезон действует, если начинается в пределах срока поставки. */
-function planSeasonK(it, K, seasons, now){
-  let best = null;
-  for (const s of seasons || []){
-    const k = +s.k; if (!(k > 0) || k === 1 || (s.grp && s.grp !== it.gr && s.grp !== it.g)) continue;
-    const r = planSeasonRange(s, now); if (!r || r[0] > now + K * 864e5) continue;
-    if (!best || Math.abs(k - 1) > Math.abs(best.k - 1)) best = {k, s, from:r[0], to:r[1]};
-  }
-  return best;
-}
-const planShelf = (it, shelf) => +(shelf || {})['g:' + it.g] || +(shelf || {})['gr:' + it.gr] || 0;
-/** Дни поставки: свои у товара → у поставщика → общие → из таблицы. Заданное вручную важнее «срока по факту». */
-const planKey = it => NK(it.a) || it.nk;
-function planLead(it, name, plan){
-  const p = plan || {}, a = +(p.leadi || {})[planKey(it)] || 0, b = +(p.leads || {})[name] || 0, c = +p.lead0 || 0;
-  return a > 0 ? {k:a, src:'item'} : b > 0 ? {k:b, src:'sup'} : c > 0 ? {k:c, src:'all'} : {k:it.k || 12, src:'table'};
-}
-/** Пересчитывает МИН, МАКС и «к заказу» с учётом плана. Значения по таблице остаются в it.b. */
-function planAdjust(items, sups, hist, plan, days, rmode, now){
-  plan = plan || {}; now = now || Date.now();
-  const stats = plan.fact ? planSupStats(hist) : null, FK = new Map();
+/** Рейтинг (из классификатора или по продажам) и округлённый заказ. Мин, макс и «к заказу» — только из файла «Точка запаса». */
+function planAdjust(items, plan, rmode){
   for (const it of items){
-    const b = it.b || (it.b = {mn:it.mn, mx:it.mx, sg:it.sg0 !== undefined ? it.sg0 : it.sg});
-    let mn = b.mn, mx = b.mx, sg = b.sg;
-    it.pk = null; it.ps = null; it.cap = null; it.pl = null;
-    if (plan.abc === 'sales'){ if (it.abc0 === undefined) it.abc0 = it.abc; it.abc = it.abc2 || it.abc0; } else if (it.abc0 !== undefined) it.abc = it.abc0;
-    const useS = plan.src === 'sales' && it.s2 && it.s2.d > 0, D = useS ? it.s2.d : it.d, CV = useS ? it.s2.cv : (it.cv || 0), PL = planLead(it, sups[it.s].name, plan), K0 = PL.k;
-    /* лежит на складе, но за последние 13 недель не продавался — не заказывать */
-    if (plan.src === 'sales' && it.s2 && !(it.s2.d > 0) && it.st > 0){ mn = 0; mx = 0; sg = null; }
-    else if (D > 0 && K0 > 0 && (b.mn != null || useS)){
-      let K = K0; if (PL.src !== 'table' && it.k && PL.k !== it.k) it.pl = PL;
-      if (stats && PL.src === 'table'){ const nm = sups[it.s].name; if (!FK.has(nm)) FK.set(nm, planFactK(nm, stats, days)); const f = FK.get(nm); if (f){ K = f.k; it.pk = f; } }
-      const se = planSeasonK(it, K, plan.seasons, now); if (se) it.ps = se;
-      const J = D * (se ? se.k : 1);
-      if (K !== it.k || se || useS){ mn = J * K * (1 + CV); mx = mn + (useS ? J * K : K); }
-      const s0 = it.st || 0;
-      sg = s0 <= mn + 1e-9 ? mx - s0 : null;
-      const sl = planShelf(it, plan.shelf);
-      if (sl > 0){ const cap = Math.max(0, J * sl - Math.max(0, s0)); it.cap = {days:sl, q:cap, cut:sg != null && sg > cap + 1e-9}; if (it.cap.cut) sg = cap > 1e-9 ? cap : null; }
-    }
-    it.mn = mn; it.mx = mx; it.sg = sg; it.sq = sg == null ? null : roundQty(sg, it.u, rmode || 'even');
+    if (it.sgF === undefined){ it.sgF = it.sg0 !== undefined ? it.sg0 : it.sg; it.abc0 = it.abc; }
+    it.abc = plan && plan.abc === 'sales' ? it.abc2 || it.abc0 : it.abc0;
+    it.sg = it.sgF; it.sq = it.sg == null ? null : roundQty(it.sg, it.u, rmode || 'even');
   }
 }
 /** Ответ Telegram-бота. c = {items, sups, chosen(it), qty(it), brief()} */
@@ -682,21 +614,14 @@ function botAnswer(text, c){
   return HELP;
 }
 /* ===== Продажи по дням из 1С: спрос, коэффициент вариации, ABC внутри категорий ===== */
-/** sl = {days, weeks, rows:[[артикул, кол-во, выручка, себестоимость, дней с товаром, 'неделя1,неделя2,…']]}
-    Кол-во, выручка и дни — за последние days дней; недели — за год: по ним коэффициент вариации */
+/** sl = {days, from, full, nm, closed, rows:[[ключ, кол-во, выручка, прибыль, выручка для прибыли, дней на полке, вариация, периодов, по месяцам?, расход по закупке, день последней продажи, средние продажи за месяц]]}
+    Кол-во, выручка и дни — за последние days дней; прибыль — за закрытые месяцы closed; вариация и средние — по полным месяцам, как в «Точке запаса» */
 function salesStats(sl){
   if (!sl || !sl.rows || !sl.rows.length) return null;
   const m = new Map();
-  for (const [k, q, rev, cost, inD, wk] of sl.rows){
-    /* недели за год, старые первыми; пустые — товара не было на полке. Новинка считается с первой недели продаж */
-    let w = String(wk == null ? '' : wk).split(',').filter(x => x !== '').map(Number);
-    const f0 = w.findIndex(x => x > 0); w = f0 < 0 ? [] : w.slice(f0);
-    const nw = w.length, byM = nw >= 26;
-    if (byM){ const g = []; for (let e = nw; e >= 4; e -= 4) g.unshift((w[e - 1] + w[e - 2] + w[e - 3] + w[e - 4]) / 4); w = g; }
-    const mean = w.length ? w.reduce((a, b) => a + b, 0) / w.length : 0;
-    const sd = w.length > 1 ? Math.sqrt(w.reduce((a, b) => a + (b - mean) ** 2, 0) / w.length) : 0;
+  for (const [k, q, rev, gp, revc, inD, cv, nm, byM, , , avg] of sl.rows){
     const days = Math.max(1, +inD || sl.days || 91), qq = +q || 0;
-    m.set(String(k), {q:qq, rev:+rev || 0, cost:cost === '' || cost == null ? null : +cost, days, d:qq / days, cv:mean > 0 ? sd / mean : 0, nw, byM});
+    m.set(String(k), {q:qq, rev:+rev || 0, gp:gp === '' || gp == null ? null : +gp, revc:+revc || 0, days, d:avg == null ? Math.max(0, qq / days) : +avg / 30, cv:+cv || 0, nm:+nm || 0, byM:!!+byM});
   }
   return m;
 }
@@ -704,9 +629,9 @@ function salesStats(sl){
     В категориях меньше 4 товаров сравнение идёт по подгруппе. */
 function salesAbc(items){
   const by = new Map(), seen = new Set();
-  for (const it of items){ if (!it.s2 || seen.has(it.nk) || /^ъ?удален/i.test(it.gr || '')) continue; seen.add(it.nk); const k = it.c || it.g || it.gr || '—'; if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
+  for (const it of items){ if (!it.s2 || seen.has(it.nk) || /^ъ?удален/i.test(it.gr || '')) continue; seen.add(it.nk); const k = it.c || it.g || it.gr || 'Без категории'; if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
   const fin = new Map();
-  for (const [k, L] of by){ const key = L.length < 4 ? (L[0].g || L[0].gr || '—') + ' (подгруппа)' : k; if (!fin.has(key)) fin.set(key, []); fin.get(key).push(...L); }
+  for (const [k, L] of by){ const sg = L[0].g || L[0].gr, key = L.length < 4 && sg ? sg + ' (подгруппа)' : k; if (!fin.has(key)) fin.set(key, []); fin.get(key).push(...L); }
   const letter = (L, f) => {
     const tot = L.reduce((a, it) => a + Math.max(0, f(it)), 0), out = new Map(); let acc = 0;
     for (const it of L.slice().sort((a, b) => f(b) - f(a))){ const v = Math.max(0, f(it)), sh = tot ? acc / tot : 1; acc += v; out.set(it.nk, !tot || v <= 0 ? 'C' : sh < 0.8 ? 'A' : sh < 0.95 ? 'B' : 'C'); }
@@ -714,7 +639,9 @@ function salesAbc(items){
   };
   const res = new Map();
   for (const [key, L] of fin){
-    const r = letter(L, it => it.s2.rev), p = letter(L, it => it.s2.cost == null ? it.s2.rev : it.s2.rev - it.s2.cost), q = letter(L, it => it.s2.q);
+    /* нет себестоимости (новинка, незакрытый месяц) — прибыль по средней доле в категории */
+    const gs = L.reduce((a, it) => a + (it.s2.gp || 0), 0), rs = L.reduce((a, it) => a + (it.s2.gp == null ? 0 : it.s2.revc), 0), sh = rs > 0 && gs > 0 ? gs / rs : 0.2;
+    const r = letter(L, it => it.s2.rev), p = letter(L, it => it.s2.gp == null ? it.s2.rev * sh : it.s2.gp), q = letter(L, it => it.s2.q);
     for (const it of L) res.set(it.nk, {abc:r.get(it.nk) + p.get(it.nk) + q.get(it.nk), cat:key, n:L.length});
   }
   for (const it of items){ const x = res.get(it.nk); it.abc2 = x ? x.abc : ''; it.abcCat = x ? x.cat : ''; }
@@ -737,11 +664,10 @@ const today = () => new Date().toLocaleDateString('ru-RU');
 const dt = t => new Date(t).toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
 const LS = {get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }};
 
-let RAW = {meta:{}}, M = null, SET = Object.assign({lead:'', maxMode:'table', period:12, round:true}, LS.get('zakaz.set.v1', {}));
-SET.maxMode = 'table';
+let RAW = {meta:{}}, M = null, SET = Object.assign({round:true}, LS.get('zakaz.set.v1', {}));
 if (!SET.rmode) SET.rmode = SET.round === false ? 'none' : 'even';
-let DRAFT = LS.get('zakaz.draft.v1', {}), CUR = -1, VIEW = 'order', LIMIT = 300, SORT = {k:'g', d:1}, HIST = [], HSTATE = 'wait';
-const dkey = it => M.sups[it.s].name + '\u0001' + it.a + '\u0001' + it.n;
+let DRAFT = LS.get('zakaz.draft.v1', {}), CUR = -1, VIEW = 'order', LIMIT = matchMedia('(max-width:700px)').matches ? 60 : 300, SORT = {k:'g', d:1}, HIST = [], HSTATE = 'wait';
+const dkey = it => it.dk || (it.dk = M.sups[it.s].name + '\u0001' + it.a + '\u0001' + it.n);
 let RSEL = new Set(LS.get('zakaz.rates.v1', []));
 let SEL = new Set(LS.get('zakaz.sel.v1', []));
 const saveSel = () => LS.set('zakaz.sel.v1', [...SEL]);
@@ -756,7 +682,7 @@ function addVirtual(nk, sx){
   const list = M.byName.get(nk); if (!list) return null;
   const hit = list.find(j => M.items[j].s === sx); if (hit != null) return hit;
   const d = list.find(j => M.items[j].def), src = M.items[d == null ? list[0] : d];
-  const it = Object.assign({}, src, {i:M.items.length, s:sx, pc:0, def:false, virt:true});
+  const it = Object.assign({}, src, {i:M.items.length, s:sx, pc:0, def:false, virt:true, dk:''});
   M.items.push(it); M.sups[sx].items.push(it.i); list.push(it.i);
   for (const j of list) M.items[j].ms = list.length;
   M.allChosen = null; return it.i;
@@ -787,7 +713,7 @@ function setChoice(nk, j){
   LS.set('zakaz.choice.v1', CHOICE); saveDraft(); saveSel();
 }
 const qty = it => { const k = dkey(it); return k in DRAFT ? DRAFT[k] : defQty(it); };
-const PAGE = () => matchMedia('(max-width:700px)').matches ? 120 : 300;
+const PAGE = () => matchMedia('(max-width:700px)').matches ? 60 : 300;
 const saveDraft = () => LS.set('zakaz.draft.v1', DRAFT);
 
 function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -886,10 +812,13 @@ async function syncSheet(){
   const t0 = Date.now(), tick = setInterval(() => setSync(`Загружаю данные из таблицы… ${Math.round((Date.now() - t0) / 1000)} с`), 1000);
   setSync('Загружаю данные из таблицы…');
   try {
-    const raw = JSON.parse(await run('getData'));
-    RAW = raw; await idbSet('raw', RAW); rebuild();
+    const txt = await run('getData'), pause = () => new Promise(r => setTimeout(r, 30));
+    setSync('Считаю…'); await pause();
+    const raw = JSON.parse(txt); await pause();
+    if (!M || !raw.gsAt || raw.gsAt !== RAW.gsAt){ const ready = raw.nom ? build(raw, SET) : null; await pause(); RAW = raw; rebuild(ready); setTimeout(() => idbSet('raw2', raw), 1500); }   // данные те же, что уже показаны, — не пересчитываем
     setSync(`Обновлено в ${new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})} · ${Math.round((Date.now() - t0) / 1000)} с`);
     if (raw.missing && raw.missing.length) note('В таблице не найдены листы: ' + raw.missing.join(', ') + '.');
+    if (raw.tz && raw.tz.rows.length && raw.tz.rows[0].length < 5) note('На сервере старый Code.gs: он не отдаёт мин и макс из файла. Вставьте новый Code.gs и сделайте новую версию развертывания.');
   } catch(e){
     setSync('');
     note('Не удалось прочитать таблицу: ' + ((e && e.message) || e) + '. Нажмите «Повторить».');
@@ -899,16 +828,16 @@ async function syncSheet(){
   }
 }
 async function loadHist(){
-  try { HIST = JSON.parse(await run('getHistory', 180)); HSTATE = 'ok'; if (M && CUR >= 0) renderSheet(); }
+  try { HIST = JSON.parse(await run('getHistory', 180)); HSTATE = 'ok'; }
   catch(e){ HSTATE = 'none'; }
-  renderHist(); if (M){ renderSups(); renderSheet(); }
+  renderHist(); if (M){ renderSups(); if (VIEW === 'order') renderSheet(); else SHEETOLD = true; }
 }
 
 /* ---------- расчёт и итоги ---------- */
-function rebuild(){
+function rebuild(ready){
   const curName = M && CUR >= 0 && M.sups[CUR] ? M.sups[CUR].name : null;
   if (!RAW.nom){ M = null; render(); return; }
-  M = build(RAW, SET);
+  M = ready || build(RAW, SET); FARR = null;
   applyExtra();
   recomputeChosen();
   enrich(); LOADING = false;
@@ -931,6 +860,8 @@ function otherOrders(it){
 }
 
 /* ---------- отрисовка ---------- */
+let TABSW = false, SHEETOLD = true, FARR = null;   // переключение вкладки; список заказа устарел; последний показанный список
+function openTab(v){ const from = VIEW; VIEW = v; TABSW = from !== 'hist'; try { render(); } finally { TABSW = false; } }
 function render(){
   const has = !!M;
   $('v-empty').hidden = has || VIEW !== 'order';
@@ -941,12 +872,15 @@ function render(){
   $('v-skel').hidden = has || !LOADING || VIEW !== 'order';
   if (LOADING && !has) $('v-empty').hidden = true;
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === VIEW));
-  renderData(); renderFresh();
+  if (VIEW === 'data') renderData();
+  renderFresh();
   if (VIEW === 'an') renderAn();
   if (!has){ $('kpis').innerHTML = ''; $('dataLine').textContent = 'Данные не загружены'; if (VIEW === 'hist') renderHist(); return; }
   const at = Math.max(...Object.values(RAW.meta).map(m => m.at));
   $('dataLine').textContent = `Данные от ${dt(at)} · ${fM.format(M.items.length)} позиций · ${M.sups.length} поставщиков`;
-  renderSups(); renderSheet();
+  if (!TABSW) renderSups();
+  if (VIEW !== 'order'){ if (!TABSW) SHEETOLD = true; }
+  else if (!TABSW || SHEETOLD) renderSheet();
   if (VIEW === 'hist') renderHist();
 }
 function renderKpis(T){
@@ -963,16 +897,17 @@ function renderSups(){
   const row = (i, name, t, w, extra) => `<button class="sup${i >= 0 && MS.x.has(M.sups[i].name) ? ' exc' : ''}" data-i="${i}" aria-current="${CUR === i}"><span class="nm">${esc(name)}</span><span class="mt"><span>${t.c ? fM.format(t.c) + ' поз.' : 'нечего заказывать'}${t.o ? ` · <span class="bad">${fM.format(t.o)} нет</span>` : ''}${t.sc ? ` · <span class="ok">выбрано ${fM.format(t.sc)}</span>` : ''}${extra || ''}</span><span>${t.c ? rub(t.sum) : ''}</span></span>${w != null ? `<span class="bar"><i style="width:${w}%"></i></span>` : ''}</button>`;
   $('sups').innerHTML = (q ? '' : row(-1, 'Все поставщики', tot, null)) + order.map(i => row(i, M.sups[i].short, T[i], (T[i].sum / max * 100).toFixed(1), last[M.sups[i].name] && Date.now() - last[M.sups[i].name] < 7 * 864e5 ? ` · <span class="ok">сохранён ${dt(last[M.sups[i].name]).slice(0, 5)}</span>` : '')).join('');
 }
+const CMP = new Intl.Collator().compare;   // то же сравнение, что localeCompare, но в разы быстрее
 function filtered(){
   const q = NK($('q').value), only = $('only').checked, os = $('onlySel').checked;
   let arr = curItems().filter(it => lrOk(it) && (!only || qty(it) > 0) && (!os || isSel(it)) && (!MS.r.size || MS.r.has(it.gr || '—')) && (!MS.g.size || MS.g.has(it.g || '—')) && (!MS.c.size || MS.c.has(it.c || '—')) && (!q || it.nk.includes(q) || NK(it.a).includes(q) || (q.length >= 5 && it.bc && it.bc.includes(q))) && (!LVL || (LVL === 'a' ? /^A/.test(it.abc || '') && lvlOf(it) !== 'ok' : lvlOf(it) === LVL)));
   const k = SORT.k, d = SORT.d;
-  const val = it => k === 'q' ? qty(it) : k === 'sum' ? qty(it) * (it.p || 0) : it[k];
+  const val = it => k === 'q' ? qty(it) : k === 'sum' ? qty(it) * (it.p || 0) : k === 'cs' && it.s2 ? it.s2.d : it[k];
   arr.sort((x, y) => {
     let a = val(x), b = val(y);
-    if (k === 'g'){ return (x.g || 'я').localeCompare(y.g || 'я') * d || x.n.localeCompare(y.n); }
+    if (k === 'g'){ return CMP(x.g || 'я', y.g || 'я') * d || CMP(x.n, y.n); }
     if (a == null || a === '') return 1; if (b == null || b === '') return -1;
-    return (typeof a === 'string' ? a.localeCompare(b) : a - b) * d;
+    return (typeof a === 'string' ? CMP(a, b) : a - b) * d;
   });
   return arr;
 }
@@ -1034,7 +969,7 @@ function rowHtml(it){
 <td class="num st" data-l="Остаток">${it.st == null ? '<span class="mute">—</span>' : nf(it.st)}</td>
 <td class="num mute mm" data-l="Мин – Макс">${it.mn == null ? '—' : nf(it.mn) + ' – ' + nf(it.mx)}</td>
 <td class="num sg" data-l="К заказу">${it.sg == null ? '—' : nf(it.sg)}</td>
-<td class="num cs" data-l="Расход в день"${it.cs != null ? ` title="Средний расход по остаткам за ${it.csn} дн."` : ''}>${it.cs != null ? `≈${fmtC(it.cs)} ${esc(it.u)}` : '—'}</td>
+<td class="num cs" data-l="Расход в день" title="${it.s2 ? `Средние продажи за месяц / 30, по продажам из 1С` : it.cs != null ? `Средний расход по остаткам за ${it.csn} дн.` : ''}">${it.s2 || it.cs != null ? `≈${fmtC(it.s2 ? it.s2.d : it.cs)} ${esc(it.u)}` : '—'}</td>
 <td class="num q" data-l="Заказ, ${esc(it.u)}"><span class="stp"><button type="button" class="stb" data-d="-1" aria-label="Меньше">−</button><input inputmode="decimal" aria-label="Количество" value="${q ? String(q).replace('.', ',') : ''}" placeholder="0"><button type="button" class="stb" data-d="1" aria-label="Больше">+</button></span> <span class="mute lg">${esc(it.u)}</span></td>
 <td class="num p" data-l="Цена">${it.p == null ? '—' : f2.format(it.p)}${priceArrow(it)}</td>
 <td class="num s" data-l="Сумма">${q && it.p ? rub(q * it.p) : ''}</td></tr>`;
@@ -1056,7 +991,7 @@ function renderSheet(){
   renderToday(); renderLrSel();
   if ([...$('sortSel').options].some(o => o.value === SORT.k)) $('sortSel').value = SORT.k;
   document.querySelectorAll('th[data-s]').forEach(th => { th.classList.toggle('on', th.dataset.s === SORT.k); th.classList.toggle('up', SORT.d > 0); });
-  const arr = filtered();
+  const arr = FARR = filtered(); SHEETOLD = false;
   $('rows').innerHTML = arr.length ? rowsHtml(arr) : `<tr><td colspan="10" class="empty">${$('only').checked ? 'По этому поставщику сейчас нечего заказывать. Снимите «Только к заказу», чтобы увидеть все позиции.' : 'Ничего не найдено'}</td></tr>`;
   $('more').hidden = arr.length <= LIMIT;
   renderSelBar(arr);
@@ -1076,7 +1011,7 @@ function renderRates(){
 }
 $('rateBtn').onclick = () => { const b = $('ratesBox'); b.hidden = !b.hidden; $('rateBtn').setAttribute('aria-expanded', !b.hidden); };
 function renderSelBar(arr){
-  const vis = (arr || filtered()).filter(it => qty(it) > 0), n = vis.filter(isSel).length;
+  const vis = (arr || FARR || filtered()).filter(it => qty(it) > 0), n = vis.filter(isSel).length;
   $('selAll').checked = vis.length > 0 && n === vis.length;
   $('selAll').indeterminate = n > 0 && n < vis.length;
   $('selAll').disabled = !vis.length;
@@ -1230,7 +1165,7 @@ function histSorted(o){
 function histLines(o){
   const st = HSORT[o.id] || {k:'i', d:1}, L = histSorted(o);
   const th = (k, t, cls) => `<th class="hs${cls ? ' ' + cls : ''}${st.k === k ? ' on' : ''}" data-hs="${k}" role="button" tabindex="0" aria-sort="${st.k === k ? (st.d > 0 ? 'ascending' : 'descending') : 'none'}">${t}</th>`;
-  return `<details${HOPEN.has(o.id) ? ' open' : ''}><summary class="mute" style="cursor:pointer;margin-top:6px">Позиции</summary><div class="scroll"><table class="hl"><thead><tr>${th('i', '№')}${th('n', 'Наименование')}${th('q', 'Кол-во', 'num')}${th('p', 'Цена', 'num')}${th('s', 'Сумма', 'num')}${th('ar', 'Приход')}<th></th></tr></thead><tbody>${L.map((l, k) => `<tr data-li="${l._i}"><td class="mute">${l._i + 1}</td><td>${esc(l.n)}</td><td class="num">${esc(nf(l.q))} ${esc(l.u)}</td><td class="num">${l.p == null ? '' : f2.format(l.p)}</td><td class="num">${l.p == null ? '' : f2.format((+l.q || 0) * l.p)}</td><td>${l.ar ? `<span class="tag t">пришло ${esc(l.ar)}</span>` : ''}</td><td class="hx"><button type="button" class="hdel" data-a="rm" aria-label="Убрать позицию из заказа" title="Убрать из заказа">×</button></td></tr>`).join('')}</tbody></table></div></details>`;
+  return `<details${HOPEN.has(o.id) ? ' open' : ''}><summary class="mute" style="cursor:pointer;margin-top:6px">Позиции</summary><div class="scroll"><table class="hl"><thead><tr>${th('i', '№')}${th('n', 'Наименование')}${th('q', 'Кол-во', 'num')}${th('p', 'Цена', 'num')}${th('s', 'Сумма', 'num')}${th('ar', 'Приход')}<th></th></tr></thead><tbody>${L.map((l, k) => `<tr data-li="${l._i}"><td class="mute">${l._i + 1}</td><td>${esc(l.n)}</td><td class="num">${esc(nf(l.q))} ${esc(l.u)}</td><td class="num">${l.p == null ? '' : f2.format(l.p)}</td><td class="num">${l.p == null ? '' : f2.format((+l.q || 0) * l.p)}</td><td>${l.ar ? `<span class="tag t">пришло ${esc(l.ar)}</span>` : l.oth ? `<span class="tag w">купили у ${esc(l.oth)}</span>` : ''}</td><td class="hx"><button type="button" class="hdel" data-a="rm" aria-label="Убрать позицию из заказа" title="Убрать из заказа">×</button></td></tr>`).join('')}</tbody></table></div></details>`;
 }
 async function histRemove(o, i){
   const l = o.lines[i]; if (!l) return;
@@ -1333,16 +1268,14 @@ function renderData(){
   $('srcRows').innerHTML = Object.keys(ROLES).map(r => { const m = RAW.meta[r]; return `<tr><td><b>${ROLES[r]}</b></td><td class="num">${m ? fM.format(m.rows) + ' строк' : '<span class="tag w">нет</span>'}</td><td class="mute">${m ? esc(m.file) + ' · ' + dt(m.at) : ''}</td></tr>`; }).join('');
   if (M){
     const noP = M.items.filter(it => it.sg != null && it.p == null).length, noT = M.items.filter(it => it.mn == null).length, noS = M.items.filter(it => it.st == null).length;
-    $('warn').textContent = `К заказу без цены в прайсе: ${fM.format(noP)}. Без истории продаж (не считаются): ${fM.format(noT)}. Не найдено в остатках (остаток = 0): ${fM.format(noS)}.`;
+    $('warn').textContent = `К заказу без цены в прайсе: ${fM.format(noP)}. Нет в файле «Точка запаса» (не предлагаются): ${fM.format(noT)}. Не найдено в остатках (остаток = 0): ${fM.format(noS)}.`;
   } else $('warn').textContent = RAW.nom ? '' : 'Без листа «Номенклатура» нельзя построить список поставщиков.';
-  $('lead').value = SET.lead; $('period').value = SET.period; $('rmode').value = SET.rmode;
-  document.querySelectorAll('input[name=mx]').forEach(r => r.checked = r.value === SET.maxMode);
-  $('period').disabled = SET.maxMode !== 'cycle';
+  $('rmode').value = SET.rmode;
 }
 
 /* ---------- события ---------- */
-document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ VIEW = b.dataset.v; render(); } });
-$('clearBtn').onclick = async () => { if ($('clearBtn').dataset.sure !== '1'){ $('clearBtn').dataset.sure = '1'; $('clearBtn').textContent = 'Нажмите ещё раз для удаления'; return; } $('clearBtn').dataset.sure = ''; $('clearBtn').textContent = 'Удалить данные из браузера'; RAW = {meta:{}}; await idbSet('raw', RAW); rebuild(); syncSheet(); };
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v !== VIEW) openTab(b.dataset.v); });
+$('clearBtn').onclick = async () => { if ($('clearBtn').dataset.sure !== '1'){ $('clearBtn').dataset.sure = '1'; $('clearBtn').textContent = 'Нажмите ещё раз для удаления'; return; } $('clearBtn').dataset.sure = ''; $('clearBtn').textContent = 'Удалить данные из браузера'; RAW = {meta:{}}; await idbSet('raw2', RAW); rebuild(); syncSheet(); };
 const sidePanel = open => { $('side').classList.toggle('open', open); document.body.style.overflow = open ? 'hidden' : ''; if (open) setTimeout(() => $('supQ').focus(), 50); };
 $('supPick').onclick = () => sidePanel(true);
 $('supClose').onclick = () => sidePanel(false);
@@ -1356,7 +1289,8 @@ $('rateF').addEventListener('click', e => {
 $('lrSel').addEventListener('change', () => { LRF = $('lrSel').value; LIMIT = PAGE(); renderSheet(); });
 $('sortSel').addEventListener('change', () => { const k = $('sortSel').value; SORT = {k, d:['g', 'n', 'abc', 'st'].includes(k) ? 1 : -1}; renderSheet(); });
 $('supQ').oninput = renderSups;
-for (const id of ['q', 'only', 'onlySel']) $(id).addEventListener('input', () => { LIMIT = PAGE(); renderSheet(); });
+for (const id of ['only', 'onlySel']) $(id).addEventListener('input', () => { LIMIT = PAGE(); renderSheet(); });
+$('q').addEventListener('input', () => { clearTimeout(openTab.q); openTab.q = setTimeout(() => { LIMIT = PAGE(); if (M) renderSheet(); }, 220); });
 $('grBtn').onclick = () => openMs('r');
 $('exBtn').onclick = () => openMs('x');
 $('grpBtn').onclick = () => openMs('g');
@@ -1382,28 +1316,33 @@ $('rows').addEventListener('change', e => {
   const tr = e.target.closest('tr'), it = M.items[+tr.dataset.i], k = dkey(it);
   if (e.target.checked) SEL.add(k); else SEL.delete(k);
   tr.classList.toggle('sel', e.target.checked);
-  saveSel(); renderFoot(); renderSelBar(); renderKpis(supTotals()); clearTimeout(renderSups.t); renderSups.t = setTimeout(renderSups, 400);
+  saveSel(); totalsSoon();
 });
 $('moreBtn').onclick = () => { LIMIT += PAGE(); renderSheet(); };
 $('today').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b) return; LVL = LVL === b.dataset.lv ? '' : b.dataset.lv; if (LVL === 'ok' && $('only').checked) $('only').checked = false; if (LVL && LVL !== 'ok' && !$('only').checked) $('only').checked = true; LIMIT = PAGE(); renderSheet(); });
 const UI = Object.assign({dense:false, theme:''}, LS.get('zakaz.ui.v1', {}));
+const themeNow = () => UI.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');   // не выбрана — как на устройстве
 function applyUi(){
   document.documentElement.dataset.ui = 'warm';
   document.body.classList.toggle('dense', !!UI.dense); $('densBtn').setAttribute('aria-pressed', !!UI.dense);
   if (UI.theme) document.documentElement.dataset.theme = UI.theme; else delete document.documentElement.dataset.theme;
-  $('themeLbl').textContent = UI.theme === 'light' ? 'Светлая' : 'Тёмная';
+  $('themeLbl').textContent = themeNow() === 'light' ? 'Светлая' : 'Тёмная';
 }
 $('densBtn').onclick = () => { UI.dense = !UI.dense; LS.set('zakaz.ui.v1', UI); applyUi(); };
-$('themeBtn').onclick = () => { UI.theme = UI.theme === 'light' ? 'dark' : 'light'; LS.set('zakaz.ui.v1', UI); applyUi(); };
+$('themeBtn').onclick = () => { UI.theme = themeNow() === 'light' ? 'dark' : 'light'; LS.set('zakaz.ui.v1', UI); applyUi(); };
 applyUi();
 document.querySelector('thead').addEventListener('click', e => { const th = e.target.closest('th[data-s]'); if (!th) return; const k = th.dataset.s; SORT = SORT.k === k ? {k, d:-SORT.d} : {k, d:['n', 'abc', 'g'].includes(k) ? 1 : -1}; renderSheet(); });
+function totalsSoon(){
+  clearTimeout(totalsSoon.t); totalsSoon.t = setTimeout(() => { if (M){ renderFoot(); renderSelBar(); } }, 150);
+  clearTimeout(renderSups.t); renderSups.t = setTimeout(() => { if (M) renderSups(); }, 600);
+}
 function setQty(tr, it, v){
   const k = dkey(it);
   DRAFT[k] = v; if (v === defQty(it)) delete DRAFT[k];
   tr.classList.toggle('edit', k in DRAFT); flash(tr);
   const q = qty(it); tr.querySelector('.s').textContent = q && it.p ? rub(q * it.p) : '';
   if (q > 0 && !SEL.has(k)){ SEL.add(k); saveSel(); tr.classList.add('sel'); tr.querySelector('.pick').checked = true; }
-  saveDraft(); renderFoot(); renderSelBar(); clearTimeout(renderSups.t); renderSups.t = setTimeout(renderSups, 400);
+  saveDraft(); totalsSoon();
 }
 $('rows').addEventListener('input', e => {
   const tr = e.target.closest('tr'); if (!tr || !e.target.closest('td.q')) return;
@@ -1460,14 +1399,9 @@ $('hist').addEventListener('click', async e => {
   if (b.dataset.a === 'x'){ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, sheetFor(o.sup, SL), 'Заказ'); saveXlsx(wb, `Заказ ${safeFile(o.sup)} ${new Date(o.at).toLocaleDateString('ru-RU')}.xlsx`); }
   if (b.dataset.a === 'd'){ if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'Точно удалить?'; return; } try { await run('deleteOrder', o.id); toast('Заказ удалён'); await loadHist(); } catch(err){ toast('Не удалось удалить'); } }
 });
-const setChange = () => { SET = Object.assign({}, SET, {lead:$('lead').value, maxMode:document.querySelector('input[name=mx]:checked')?.value || 'table', period:+$('period').value || 12, rmode:$('rmode').value}); LS.set('zakaz.set.v1', SET); $('mxSel').value = SET.maxMode; $('mxDays').value = SET.period; $('mxDaysL').hidden = SET.maxMode !== 'cycle'; rebuild(); };
+const setChange = () => { SET = Object.assign({}, SET, {rmode:$('rmode').value}); LS.set('zakaz.set.v1', SET); rebuild(); };
 for (const b of ['gsBtn', 'gsBtn2', 'gsBtn3', 'gsRetry']) $(b).addEventListener('click', () => syncSheet());
-for (const id of ['lead', 'period', 'rmode']) $(id).addEventListener('change', setChange);
-document.querySelectorAll('input[name=mx]').forEach(r => r.addEventListener('change', setChange));
-$('mxSel').value = SET.maxMode;
-$('mxDays').value = SET.period; $('mxDaysL').hidden = SET.maxMode !== 'cycle';
-$('mxDays').addEventListener('change', () => { const v = Math.max(1, Math.round(+$('mxDays').value) || 12); $('mxDays').value = v; $('period').value = v; setChange(); toast('Период между заказами: ' + v + ' дн.'); });
-$('mxSel').addEventListener('change', () => { document.querySelectorAll('input[name=mx]').forEach(r => r.checked = r.value === $('mxSel').value); setChange(); toast($('mxSel').value === 'cycle' ? 'Максимум считается по спросу' : 'Максимум считается как в таблице'); });
+$('rmode').addEventListener('change', setChange);
 
 /* ---------- карточка, корзина, группы, клавиши, свайпы, аналитика, свежесть, загрузка ---------- */
 let LOADING = true, DW = null, COLL = new Set(LS.get('zakaz.coll.v1', []));
@@ -1565,7 +1499,7 @@ function lineSvg(pts){
 /* карточка товара */
 function openCard(it){
   if (!it) return;
-  const q = qty(it), D = OPLAN.src === 'sales' && it.s2 ? it.s2.d : it.d;
+  const q = qty(it), D = it.d;
   const stats = `<div class="stats"><div class="${lvlOf(it) === 'out' ? 'bad' : ''}"><b>${it.st == null ? '—' : nf(it.st)}</b><span>Остаток</span></div><div><b>${it.mn == null ? '—' : nf(it.mn) + '–' + nf(it.mx)}</b><span>Мин–макс</span></div><div class="hero"><b>${it.sg == null ? '—' : nf(it.sg)}</b><span>К заказу</span></div><div><b>${D ? (D < 1 ? D.toFixed(2).replace('.', ',') : nf(Math.round(D * 10) / 10)) : '—'}</b><span>Спрос в день</span></div></div>`;
   const sales = it.hist && it.hist.some(v => v != null) ? barsSvg(it.hist, M.months, v => nf(Math.round(v))) : '<div class="empty-s">Нет данных о продажах</div>';
   const pts = (it.ph || []).slice();
@@ -1576,9 +1510,9 @@ function openCard(it){
   const chosen = M.ch.get(it.nk);
   const sups = js.map(o => `<div class="li"><div class="t"><b>${esc(M.sups[o.s].short)}</b><small>${o.pc ? 'закупок: ' + fM.format(o.pc) : 'закупок не было'}${o.lt ? ' · последнее поступление ' + dfull(o.lt) : ''}${o.virt ? ' · не в номенклатуре' : ''}</small></div><div class="v">${o.lp != null ? f2.format(o.lp) + ' ₽' + (o.lpt ? `<small class="mute" style="display:block;font-size:11px">${dfull(o.lpt)}</small>` : '') : (o.p == null ? '—' : f2.format(o.p) + ' ₽')}</div>${o.i === chosen ? '<span class="pill">заказываем</span>' : `<button type="button" class="btn sm" data-ch="${o.i}">Заказывать здесь</button>`}</div>`).join('');
   const ords = [];
-  for (const o of HIST) for (const l of o.lines || []) if (NK(l.n) === it.nk || (l.a && it.a && l.a === it.a)) ords.push({at:o.at, sup:o.sup, q:l.q, u:l.u, ar:l.ar, id:o.id});
+  for (const o of HIST) for (const l of o.lines || []) if (NK(l.n) === it.nk || (l.a && it.a && l.a === it.a)) ords.push({at:o.at, sup:o.sup, q:l.q, u:l.u, ar:l.ar, oth:l.oth, id:o.id});
   ords.sort((a, b) => b.at - a.at);
-  const ordH = ords.length ? ords.slice(0, 8).map(o => `<div class="li"><div class="t"><b>${dfull(o.at)} · ${esc(shortName(o.sup))}</b><small>заказ ${esc(o.id)}</small></div><div class="v">${nf(o.q)} ${esc(o.u || it.u)}</div>${o.ar ? `<span class="pill">пришло ${esc(String(o.ar))}</span>` : '<span class="pill w">ожидается</span>'}</div>`).join('') : '<div class="empty-s">Этот товар ещё не заказывали через приложение.</div>';
+  const ordH = ords.length ? ords.slice(0, 8).map(o => `<div class="li"><div class="t"><b>${dfull(o.at)} · ${esc(shortName(o.sup))}</b><small>заказ ${esc(o.id)}</small></div><div class="v">${nf(o.q)} ${esc(o.u || it.u)}</div>${o.ar ? `<span class="pill">пришло ${esc(String(o.ar))}</span>` : o.oth ? `<span class="pill w">купили у ${esc(o.oth)}</span>` : '<span class="pill w">ожидается</span>'}</div>`).join('') : '<div class="empty-s">Этот товар ещё не заказывали через приложение.</div>';
   openDrawer(it.n, `<div class="sub">${esc(it.a)}${it.g ? ' · ' + esc(it.g) : ''}${it.c ? ' · ' + esc(it.c) : ''}${it.abc ? ' · рейтинг ' + rateHtml(it.abc) : ''}${q ? ` · <b>в заказе ${nf(q)} ${esc(it.u)}</b>` : ''}</div>${stats}
 <div class="sec"><h4>Продажи по месяцам, ${esc(it.u)}</h4>${sales}</div>
 <div class="sec"><h4>Расход по остаткам, ${esc(it.u)} в день</h4>${consSec(it)}</div>
@@ -1681,7 +1615,7 @@ function renderFresh(){
   b.innerHTML = `<i></i>${days <= 0 ? 'Данные сегодняшние · ' + tm(old) : days === 1 ? 'Данные вчерашние · ' + tm(old) : 'Данные устарели: ' + days + ' дн.'}`;
   b.title = ms.map(([r, m]) => `${ROLES[r]}: ${dt(m.at)}`).join('\n') + (cls === 'ok' ? '' : '\nПроверьте, что компьютер скопировал выгрузки 1С на Google Диск.');
 }
-$('fresh').onclick = () => { VIEW = 'data'; render(); };
+$('fresh').onclick = () => openTab('data');
 
 /* аналитика */
 function renderAn(){
@@ -1692,12 +1626,14 @@ function renderAn(){
   const last30 = HIST.filter(o => o.at >= now - 30 * D1), bySup = new Map();
   for (const o of HIST){ const i = weeks.indexOf(wk(o.at)); if (i >= 0) ws[i] += o.total || 0; }
   for (const o of last30) bySup.set(shortName(o.sup), (bySup.get(shortName(o.sup)) || 0) + (o.total || 0));
-  const top = [...bySup].sort((a, b) => b[1] - a[1]).slice(0, 6), topMax = top.length ? top[0][1] : 1;
-  const leads = []; let full = 0, done = 0;
+  /* закупки — по приходам из 1С; пока сервер их не отдаёт — по заказам из приложения */
+  const P = RAW.pur, sum30 = P ? P.rows.reduce((a, r) => a + r[1], 0) : last30.reduce((a, o) => a + (o.total || 0), 0);
+  const top = P ? P.rows.slice(0, 10).map(r => [shortName(r[0]), r[1], r[2]]) : [...bySup].sort((a, b) => b[1] - a[1]).slice(0, 6), topMax = top.length ? top[0][1] : 1;
+  const per = P ? `с ${dshort(P.from)} по ${dshort(P.to)}` : 'за 30 дней';
+  const leads = [], due = underSup(), done = due.reduce((a, r) => a + r.lines, 0), full = due.reduce((a, r) => a + r.full + r.part, 0);
   for (const o of HIST){
     const L = o.lines || [], ar = L.filter(l => l.ar);
-    if (now - o.at > 2 * D1){ done++; if (L.length && ar.length === L.length) full++; }
-    const m = ar.length && String(ar[0].ar).match(/^(\d{1,2})\.(\d{1,2})/);
+    const m = ar.length && ar.map(l => String(l.ar).match(/^(\d{1,2})\.(\d{1,2})/)).filter(Boolean).sort((a, b) => a[2] - b[2] || a[1] - b[1])[0];
     if (m){ const d0 = new Date(o.at); let d = new Date(d0.getFullYear(), +m[2] - 1, +m[1]); if (d < d0 - 2 * D1) d = new Date(d0.getFullYear() + 1, +m[2] - 1, +m[1]); const days = Math.max(0, Math.round((d - new Date(d0.getFullYear(), d0.getMonth(), d0.getDate())) / D1)); leads.push(days); }
   }
   const lead = leads.length ? leads.reduce((a, b) => a + b, 0) / leads.length : null;
@@ -1708,12 +1644,11 @@ function renderAn(){
   const prevHtml = it => { const pv = prevSup(it); if (!pv || it.p == null) return ''; const d = it.p - pv.p, pc = pv.p ? Math.abs(d / pv.p * 100).toFixed(0) : null;
     return `<small>раньше у ${esc(shortName(pv.sup))} (${dt(pv.at).slice(0, 5)}): ${f2.format(pv.p)} ₽ · ${Math.abs(d) < 0.005 ? 'сейчас столько же' : `<span class="pa ${d > 0 ? 'up' : 'dn'}">сейчас ${d > 0 ? 'дороже' : 'дешевле'} на ${f2.format(Math.abs(d))} ₽${pc != null ? ' (' + pc + '%)' : ''}</span>`}</small>`; };
   const plist = (a, cls) => a.length ? a.slice(0, 8).map(([it, c]) => `<div class="li"><div class="t"><b class="opn" data-i="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>${esc(M.sups[it.s].short)} · было ${f2.format(it.pp)} ₽</small>${prevHtml(it)}</div><div class="v">${f2.format(it.p)} ₽ <span class="pa ${cls}">${c > 0 ? '▲' : '▼'}${Math.abs(c * 100).toFixed(0)}% · ${c > 0 ? '+' : '−'}${f2.format(Math.abs(it.p - it.pp))} ₽</span></div></div>`).join('') : '<div class="empty-s">За 30 дней изменений нет.</div>';
-  const sum30 = last30.reduce((a, o) => a + (o.total || 0), 0);
-  el.innerHTML = `<div class="kp"><div class="card hero"><b>${rub(sum30)}</b><span>Закупки за 30 дней · ${fM.format(last30.length)} заказов</span></div>
+  el.innerHTML = `<div class="kp"><div class="card hero"><b>${rub(sum30)}</b><span>${P ? `Закупки ${per} · ${fM.format(P.docs)} приходов по 1С` : `Заказано за 30 дней · ${fM.format(last30.length)} заказов`}</span></div>
 <div class="card"><b>${lead == null ? '—' : String(Math.round(lead * 10) / 10).replace('.', ',') + ' дн.'}</b><span>Средний срок прихода</span></div>
-<div class="card"><b>${done ? Math.round(full / done * 100) + '%' : '—'}</b><span>Заказов пришло полностью</span></div>
+<div class="card"><b>${done ? Math.round(full / done * 100) + '%' : '—'}</b><span>Заказанных позиций привезли</span></div>
 <div class="card"><b><span class="up-t">▲${ups.length}</span> <span class="dn-t">▼${dns.length}</span></b><span>Цены за 30 дней</span></div></div>
-<div class="two" style="grid-template-columns:minmax(0,1fr)"><div class="card"><h3>Топ поставщиков за 30 дней</h3>${top.length ? top.map(([n, v]) => `<div class="hb"><div class="hbt"><span>${esc(n)}</span><b>${rub(v)}</b></div><div class="hbb"><i style="width:${Math.max(3, v / topMax * 100).toFixed(1)}%"></i></div></div>`).join('') : '<div class="empty-s">Заказов за 30 дней нет.</div>'}</div></div>
+<div class="two" style="grid-template-columns:minmax(0,1fr)"><div class="card"><div class="pgh"><h3>Топ поставщиков</h3><span class="mute" style="font-size:12px">${P ? `закупки по 1С ${per}` : 'по заказам из приложения за 30 дней'}</span></div>${top.length ? top.map(([n, v, k]) => `<div class="hb"><div class="hbt"><span>${esc(n)}${k ? ` <small class="mute">${fM.format(k)} прих.</small>` : ''}</span><b>${rub(v)}</b></div><div class="hbb"><i style="width:${Math.max(3, v / topMax * 100).toFixed(1)}%"></i></div></div>`).join('') : '<div class="empty-s">Заказов за 30 дней нет.</div>'}</div></div>
 <div class="two"><div class="card"><h3>Подорожали</h3>${plist(ups, 'up')}</div><div class="card"><h3>Подешевели</h3>${plist(dns, 'dn')}</div></div>` + pcAn() + priceGroupsAn() + consAn();
 }
 $('an').addEventListener('click', e => { const b = e.target.closest('b.opn[data-i]'); if (b) openCard(M.items[+b.dataset.i]); });
@@ -1733,7 +1668,7 @@ function consSec(it){
 }
 function consAn(){
   if (!M) return '';
-  const seen = new Set(), L = [], lead = +SET.lead || 12;
+  const seen = new Set(), L = [];
   for (const it of M.items){
     if (seen.has(it.nk) || !(it.cs > 0)) continue;
     const ch = M.ch.get(it.nk); if (ch != null && ch !== it.i) continue;
@@ -1742,11 +1677,11 @@ function consAn(){
   if (!L.length) return `<div class="card"><h3>Расход по остаткам</h3>${consWait}</div>`;
   const perDay = L.reduce((a, it) => a + it.cs * (it.p || 0), 0);
   const fast = L.slice().sort((a, b) => b.cs * (b.p || 0) - a.cs * (a.p || 0)).slice(0, 10);
-  const soonAll = L.filter(it => it.st > 0 && it.st / it.cs < lead).sort((a, b) => a.st / a.cs - b.st / b.cs);
+  const soonAll = L.filter(it => it.st > 0 && it.st / it.cs < (it.k || 7)).sort((a, b) => a.st / a.cs - b.st / b.cs);
   const row = (it, v) => `<div class="li"><div class="t"><b class="opn" data-i="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>${esc(M.sups[it.s].short)} · ${fmtC(it.cs)} ${esc(it.u)} в день</small></div><div class="v">${v}</div></div>`;
   return `<div class="kp cs"><div class="card"><b>${rub(perDay)}</b><span>Уходит товара в день, по закупочным ценам</span></div>
 <div class="card"><b>${fM.format(L.length)}</b><span>Товаров с посчитанным расходом</span></div>
-<div class="card"><b class="${soonAll.length ? 'up-t' : ''}">${fM.format(soonAll.length)}</b><span>Есть, но закончатся раньше чем за ${lead} дн.</span></div></div>
+<div class="card"><b class="${soonAll.length ? 'up-t' : ''}">${fM.format(soonAll.length)}</b><span>Есть, но закончатся раньше срока поставки</span></div></div>
 <div class="two"><div class="card"><h3>Быстрее всего уходят, ₽ в день</h3>${fast.map(it => row(it, rub(it.cs * (it.p || 0)))).join('')}</div>
 <div class="card"><h3>Скоро закончатся</h3>${soonAll.length ? soonAll.slice(0, 10).map(it => row(it, it.st > 0 ? `<span class="pa up">${it.st < it.cs ? 'меньше дня' : 'хватит на ' + Math.floor(it.st / it.cs) + ' дн.'}</span>` : '<span class="pa up">уже нет</span>')).join('') : '<div class="empty-s">Всем товарам хватит остатка дольше срока поставки.</div>'}</div></div>`;
 }
@@ -1920,7 +1855,7 @@ async function loadShared(){
     if (d['zakaz.min.v1']){ MINS = d['zakaz.min.v1']; LS.set('zakaz.min.v1', MINS); }
     if (d['zakaz.days.v1']){ DAYS = d['zakaz.days.v1']; LS.set('zakaz.days.v1', DAYS); }
     if (d['zakaz.fav.v1']){ FAV = d['zakaz.fav.v1']; LS.set('zakaz.fav.v1', FAV); }
-    if (d['zakaz.plan.v1']){ OPLAN = Object.assign({fact:false, seasons:[], shelf:{}, budget:0}, d['zakaz.plan.v1']); LS.set('zakaz.plan.v1', OPLAN); }
+    if (d['zakaz.plan.v1']){ OPLAN = Object.assign({budget:0, abc:'class'}, d['zakaz.plan.v1']); LS.set('zakaz.plan.v1', OPLAN); }
     return true;
   } catch(e){ return false; }
 }
@@ -1931,7 +1866,7 @@ const arQty = ar => { const m = String(ar || '').match(/\+\s*([\d\s\u00a0]+(?:,\
 function applyTransit(){
   if (!M) return;
   const tr = new Map(), since = Date.now() - 21 * D1;
-  for (const o of HIST){ if (o.at < since) continue; for (const l of o.lines || []){ if (l.ar) continue; const k = NK(l.n); tr.set(k, (tr.get(k) || 0) + (+l.q || 0)); } }
+  for (const o of HIST){ if (o.at < since) continue; for (const l of o.lines || []){ if (l.ar || l.oth) continue; const k = NK(l.n); tr.set(k, (tr.get(k) || 0) + (+l.q || 0)); } }
   for (const it of M.items){
     if (it.sg0 === undefined){ it.sg0 = it.sg; it.sq0 = it.sq; }
     it.tr = tr.get(it.nk) || 0;
@@ -1980,19 +1915,20 @@ function deadList(){
 }
 /* 7. недопоставки по поставщикам */
 function underSup(){
-  const m = new Map(), old = Date.now() - 5 * D1;
+  const m = new Map(), old = Date.now() - 7 * D1;   // раньше недели недовозом не считаем
   for (const o of HIST){
-    const r = m.get(o.sup) || {ord:0, lines:0, full:0, part:0, none:0, lost:0};
+    const r = m.get(o.sup) || {ord:0, lines:0, full:0, part:0, none:0, oth:0, wait:0, lost:0};
     r.ord++;
     for (const l of o.lines || []){
-      r.lines++; const got = l.ar ? arQty(l.ar) : null;
-      if (l.ar && (got == null || got >= (+l.q || 0) * 0.98)) r.full++;
-      else if (l.ar){ r.part++; r.lost += ((+l.q || 0) - got) * (l.p || 0); }
-      else if (o.at < old){ r.none++; r.lost += (+l.q || 0) * (l.p || 0); }
+      if (o.at >= old){ if (!l.ar && !l.oth) r.wait++; continue; }
+      r.lines++; const q = +l.q || 0, got = l.ar ? arQty(l.ar) : null, it = l.ar && got != null && got < q ? M.items[(M.byName.get(NK(l.n)) || [])[0]] : null;
+      if (l.ar && (got == null || got + (it ? saleD(it) * 2 : 0) >= q * 0.98)) r.full++;   // остаток смотрим вечером: часть прихода к этому времени уже продана
+      else if (l.ar){ r.part++; r.lost += (q - got) * (l.p || 0); }
+      else { if (l.oth) r.oth++; else r.none++; r.lost += q * (l.p || 0); }
     }
     m.set(o.sup, r);
   }
-  return [...m].map(([sup, r]) => Object.assign({sup}, r)).filter(r => r.lines).sort((a, b) => (b.part + b.none) / b.lines - (a.part + a.none) / a.lines || b.lost - a.lost);
+  return [...m].map(([sup, r]) => Object.assign({sup}, r)).filter(r => r.lines).sort((a, b) => b.lost - a.lost);
 }
 /* 8. утренняя сводка */
 function briefText(){
@@ -2061,12 +1997,12 @@ function applyFav(f){
     _ran();
     if (!M) return;
     const el = $('an');
-    const brief = `<div class="card brief"><div class="pgh"><h3>Утренняя сводка в Telegram</h3><span class="mute" style="font-size:12px">приходит каждый день в 08:00</span></div><pre class="brtx">${esc(briefText())}</pre><div class="acts"><button type="button" class="btn sm pri" data-x="brtg">Показать как в Telegram</button><button type="button" class="btn sm" data-x="brcp">Копировать</button></div></div>`;
+    const brief = `<div class="card brief"><div class="pgh"><h3>Утренняя сводка в Telegram</h3><span class="mute" style="font-size:12px">приходит каждый день в 08:00</span></div><pre class="brtx">${esc(briefText())}</pre><div class="acts"><button type="button" class="btn sm" data-x="brcp">Копировать</button></div></div>`;
     const dead = deadList(), dsum = dead.reduce((a, it) => a + it.st * (it.p || 0), 0);
     const deadC = `<div class="card dead"><div class="pgh"><h3>Мёртвый остаток${dead.length ? ` <span class="pcbad">${rub(dsum)}</span>` : ''}</h3><select id="deadM" aria-label="Период без продаж"><option value="1"${DEADM === 1 ? ' selected' : ''}>без продаж 30 дней</option><option value="2"${DEADM === 2 ? ' selected' : ''}>без продаж 60 дней</option></select></div>
 <p class="mute" style="margin:0 0 6px">Товар есть на складе, но не продавался — в нём заморожены деньги.</p>${dead.length ? `<div class="pct"><div class="pcr hd"><span>Товар</span><span class="num">Остаток</span><span class="num">Цена</span><span class="num">Заморожено</span></div>${dead.slice(0, 40).map(it => `<div class="pcr"><span class="pcn"><b class="opn" data-pci="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>${esc(M.sups[it.s].short)}${it.gr ? ' · ' + esc(it.gr) : ''}</small></span><span class="num">${nf(it.st)} ${esc(it.u)}</span><span class="num">${it.p == null ? '—' : f2.format(it.p)}</span><span class="num"><b>${rub(it.st * (it.p || 0))}</b></span></div>`).join('')}</div>${dead.length > 40 ? `<p class="mute" style="margin:8px 0 0">Показаны 40 из ${fM.format(dead.length)}.</p>` : ''}` : '<div class="empty-s">Таких товаров нет.</div>'}</div>`;
     const us = underSup();
-    const underC = `<div class="card under"><div class="pgh"><h3>Недопоставки по поставщикам</h3><span class="mute" style="font-size:12px">по заказам из приложения</span></div>${us.length ? `<div class="pct"><div class="pcr ur hd"><span>Поставщик</span><span class="num">Пришло полностью</span><span class="num">Недовезли</span><span class="num">На сумму</span></div>${us.map(r => { const pc = r.full / r.lines * 100; return `<div class="pcr ur"><span class="pcn"><b>${esc(shortName(r.sup))}</b><small>${fM.format(r.ord)} заказ. · ${fM.format(r.lines)} поз.</small></span><span class="num"><span class="ubar"><i style="width:${pc.toFixed(0)}%"></i></span> ${pc.toFixed(0)}%</span><span class="num">${r.part ? `<span class="pcx">${r.part} частично</span>` : ''}${r.part && r.none ? '<br>' : ''}${r.none ? `<span class="pcx">${r.none} не пришло</span>` : ''}${!r.part && !r.none ? '—' : ''}</span><span class="num">${r.lost ? rub(r.lost) : '—'}</span></div>`; }).join('')}</div>` : '<div class="empty-s">Заказов ещё нет.</div>'}</div>`;
+    const underC = `<div class="card under"><div class="pgh"><h3>Недопоставки по поставщикам</h3><span class="mute" style="font-size:12px">заказы старше недели · приход по документам 1С</span></div>${us.length ? `<div class="pct"><div class="pcr ur hd"><span>Поставщик</span><span class="num">Пришло полностью</span><span class="num">Недовезли</span><span class="num">На сумму</span></div>${us.map(r => { const pc = r.full / r.lines * 100; return `<div class="pcr ur"><span class="pcn"><b>${esc(shortName(r.sup))}</b><small>${fM.format(r.ord)} заказ. · ${fM.format(r.lines)} поз.${r.wait ? ` · ещё ждём ${fM.format(r.wait)}` : ''}</small></span><span class="num"><span class="ubar"><i style="width:${pc.toFixed(0)}%"></i></span> ${pc.toFixed(0)}%</span><span class="num">${r.part ? `<span class="pcx">${r.part} частично</span>` : ''}${r.part && r.none ? '<br>' : ''}${r.none ? `<span class="pcx">${r.none} не пришло</span>` : ''}${r.oth ? `${r.part || r.none ? '<br>' : ''}<span class="mute">${r.oth} у других</span>` : ''}${!r.part && !r.none && !r.oth ? '—' : ''}</span><span class="num">${r.lost ? rub(r.lost) : '—'}</span></div>`; }).join('')}</div>` : '<div class="empty-s">Заказов ещё нет.</div>'}</div>`;
     const mr = marginRows();
     const marginC = `<div class="card mg"><div class="pgh"><h3>Наценка по ${MGK === 'g' ? 'подгруппам' : 'группам'}</h3><select id="mgK" aria-label="Разрез"><option value="gr"${MGK === 'gr' ? ' selected' : ''}>по группам</option><option value="g"${MGK === 'g' ? ' selected' : ''}>по подгруппам</option></select></div>${mr.length ? `<div class="pct"><div class="pcr mr hd"><span>${MGK === 'g' ? 'Подгруппа' : 'Группа'}</span><span class="num">Средняя</span><span class="num">Меньше 10%</span><span class="num">Ниже закупки</span></div>${mr.map(r => `<button type="button" class="pcr mr" data-mg="${esc(r.g)}"><span class="pcn"><b>${esc(r.g)}</b><small>${fM.format(r.n)} товаров</small></span><span class="num"><b class="${r.avg < 10 ? 'pcx' : ''}">${r.avg.toFixed(0)}%</b></span><span class="num">${r.lo ? fM.format(r.lo) : '—'}</span><span class="num">${r.neg ? `<span class="pcx">${fM.format(r.neg)}</span>` : '—'}</span></button>`).join('')}</div>` : '<div class="empty-s">Нет розничных цен.</div>'}</div>`;
     el.insertAdjacentHTML('afterbegin', brief);
@@ -2075,7 +2011,7 @@ function applyFav(f){
 }
 $('an').addEventListener('click', e => {
   const x = e.target.closest('[data-x]');
-  if (x){ const t = briefText(); if (x.dataset.x === 'brcp') copyText(t); else { $('tgMsg').textContent = t; $('tg').hidden = false; clearTimeout(briefText.t); briefText.t = setTimeout(() => $('tg').hidden = true, 15000); } return; }
+  if (x){ copyText(briefText()); return; }
   const g = e.target.closest('[data-mg]');
   if (g){ const r = marginRows().find(r => r.g === g.dataset.mg); if (!r) return;
     openDrawer(r.g, `<div class="sub">Наценка по товарам · средняя ${r.avg.toFixed(0)}%</div><div class="sec">${r.items.sort((a, b) => a[1] - b[1]).map(([it, mk]) => `<div class="li"><div class="t"><b class="opn" data-i="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>закупка ${f2.format(it.p)} · розница ${f2.format(it.rp)} · ${esc(M.sups[it.s].short)}</small></div><div class="v ${mk < 0 ? 'pcx' : ''}">${mk >= 0 ? '+' : ''}${mk.toFixed(0)}%</div></div>`).join('')}</div>`, 'pg'); }
@@ -2109,7 +2045,7 @@ loadShared().then(ok => { if (ok && M){ render(); } });
 
 /* ===== 12. План заказа, деньги, оценка поставщиков, отправка, бот, роли ===== */
 const keySet = (k, v) => typeof sharedSet === 'function' ? sharedSet(k, v) : LS.set(k, v);
-let OPLAN = Object.assign({fact:false, seasons:[], shelf:{}, budget:0}, LS.get('zakaz.plan.v1', {}));
+let OPLAN = Object.assign({budget:0}, LS.get('zakaz.plan.v1', {}));
 let ME = LS.get('zakaz.me.v1', ''), ROLE = window.ZK_ROLE || LS.get('zakaz.role.v1', 'admin'), STK = 'gr', BOTLOG = [];
 const IS_DEMO = typeof demoStart === 'function';
 const savePlan = () => { keySet('zakaz.plan.v1', OPLAN); render(); renderData(); };
@@ -2117,19 +2053,8 @@ const fmtD = v => String(Math.round(v * 10) / 10).replace('.', ','), fmtK = v =>
 
 function applyPlan(){
   if (!M) return;
-  planAdjust(M.items, M.sups, HIST, OPLAN, DAYS, SET.rmode || 'even');
+  planAdjust(M.items, OPLAN, SET.rmode || 'even');
   for (const it of M.items){ it.sg0 = it.sg; it.sq0 = it.sq; }
-}
-function planNote(it){
-  if (!it.b || it.b.mn == null) return '';
-  const L = [];
-  if (it.pk) L.push(`Срок в расчёте <b>${it.pk.k} дн.</b> вместо ${it.k}: товар приходит за ~${fmtD(it.pk.lead)} дн. (по ${it.pk.n} заказам) + следующий заказ через ${it.pk.cyc} дн. (${it.pk.src === 'график' ? 'по графику' : 'по истории заказов'})`);
-  if (it.pl) L.push(`Дни поставки <b>${it.pl.k}</b> вместо ${it.k} из таблицы`);
-  if (it.ps) L.push(`Сезон «${esc(it.ps.s.name)}» (${dshort(it.ps.from)}–${dshort(it.ps.to)}): спрос ×${fmtK(it.ps.k)}`);
-  if (it.cap) L.push(`Скоропорт: срок годности ${it.cap.days} дн., за это время продастся ~${nf(Math.round(it.cap.q * 10) / 10)} ${esc(it.u)}${it.cap.cut ? ' — <b>заказ урезан</b>' : ''}`);
-  if (!L.length) return '';
-  L.push(`<span class="mute">По «Точке запаса»: мин–макс ${nf(it.b.mn)}–${nf(it.b.mx)}, к заказу ${it.b.sg == null ? '—' : nf(it.b.sg)}</span>`);
-  return `<div class="plan-n">${L.map(x => `<div>${x}</div>`).join('')}</div>`;
 }
 
 /* ---------- бюджет недели ---------- */
@@ -2164,13 +2089,14 @@ ${CUTL.length > 1 ? `<div class="acts"><button type="button" class="btn pri" dat
 const unselect = list => { for (const it of list) SEL.delete(dkey(it)); saveSel(); renderSups(); renderSheet(); };
 
 /* ---------- упущенные продажи ---------- */
+const saleD = it => it.s2 ? it.s2.d : it.d || 0;   // спрос в день: по продажам из 1С, а без них — по таблице
 function lostRows(){
   const Z = new Map((RAW.zero || []).map(r => [String(r[0]), +r[1]])), now = Date.now(), seen = new Set(), out = [];
   for (const it of M.items){
     if (seen.has(it.nk) || !isChosen(it)) continue; seen.add(it.nk);
-    if (!(it.st == null || it.st <= 0) || !(it.d > 0) || /^ъ?удален/i.test(it.gr || '')) continue;
+    if (!(it.st == null || it.st <= 0) || !(saleD(it) > 0) || /^ъ?удален/i.test(it.gr || '')) continue;
     const since = Z.get(NK(it.a)) || Z.get(it.nk), days = since ? Math.max(1, Math.min(60, Math.round((now - since) / D1))) : null;
-    const perDay = it.d * (it.rp || it.p || 0);
+    const dd = saleD(it), perDay = dd * (it.rp || it.p || 0);
     if (perDay > 0) out.push({it, days, perDay, lost:days ? perDay * days : null});
   }
   return out.sort((a, b) => (b.lost ?? b.perDay) - (a.lost ?? a.perDay));
@@ -2181,7 +2107,7 @@ function lostCard(){
   const bs = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4);
   return `<div class="card lost"><div class="pgh"><h3>Упущенные продажи</h3><span class="mute" style="font-size:12px">товары на нуле · по розничной цене</span></div>${L.length ? `<div class="kp2"><div><b class="pcx">${rub(day)}</b><span>теряется в день</span></div><div><b>${rub(tot)}</b><span>упущено с обнуления</span></div><div><b>${fM.format(L.length)}</b><span>товаров на нуле</span></div></div>
 ${bs.length ? `<p class="mute" style="margin:10px 0 4px">Больше всего: ${bs.map(([s, v]) => `${esc(M.sups[s].short)} — ${rub(v)}`).join(' · ')}</p>` : ''}
-<div class="pct"><div class="pcr hd"><span>Товар</span><span class="num">На нуле</span><span class="num">В день</span><span class="num">Упущено</span></div>${L.slice(0, 30).map(x => `<div class="pcr"><span class="pcn"><b class="opn" data-i="${x.it.i}" role="button" tabindex="0">${esc(x.it.n)}</b><small>${esc(M.sups[x.it.s].short)} · продаётся ~${fmtC(x.it.d)} ${esc(x.it.u)} в день</small></span><span class="num">${x.days == null ? '—' : x.days + ' дн.'}</span><span class="num">${rub(x.perDay)}</span><span class="num"><b>${x.lost == null ? '—' : rub(x.lost)}</b></span></div>`).join('')}</div>${L.length > 30 ? `<p class="mute" style="margin:8px 0 0">Показаны 30 из ${fM.format(L.length)}.</p>` : ''}
+<div class="pct"><div class="pcr hd"><span>Товар</span><span class="num">На нуле</span><span class="num">В день</span><span class="num">Упущено</span></div>${L.slice(0, 30).map(x => `<div class="pcr"><span class="pcn"><b class="opn" data-i="${x.it.i}" role="button" tabindex="0">${esc(x.it.n)}</b><small>${esc(M.sups[x.it.s].short)} · продаётся ~${fmtC(saleD(x.it))} ${esc(x.it.u)} в день</small></span><span class="num">${x.days == null ? '—' : x.days + ' дн.'}</span><span class="num">${rub(x.perDay)}</span><span class="num"><b>${x.lost == null ? '—' : rub(x.lost)}</b></span></div>`).join('')}</div>${L.length > 30 ? `<p class="mute" style="margin:8px 0 0">Показаны 30 из ${fM.format(L.length)}.</p>` : ''}
 <p class="mute" style="margin:8px 0 0;font-size:12.5px">Оценка: средние продажи в день × розничная цена × дни на нуле. Дни считаются с выгрузки, в которой остаток стал нулевым.</p>` : '<div class="empty-s">Сейчас ничего не закончилось.</div>'}</div>`;
 }
 
@@ -2193,7 +2119,7 @@ function stockRows(){
     if (!(it.st > 0) || /^ъ?удален/i.test(it.gr || '')) continue;
     const pr = it.p || it.lp || 0; if (!pr) continue;
     const g = (STK === 'g' ? it.g : it.gr) || 'Без группы', o = G.get(g) || {v:0, day:0, n:0};
-    o.v += it.st * pr; o.day += (it.cs != null ? it.cs : it.d || 0) * pr; o.n++; G.set(g, o); tot += it.st * pr;
+    o.v += it.st * pr; o.day += (it.s2 ? it.s2.d : it.cs != null ? it.cs : it.d || 0) * pr; o.n++; G.set(g, o); tot += it.st * pr;
   }
   return {tot, rows:[...G].map(([g, o]) => Object.assign({g, days:o.day > 0 ? o.v / o.day : null}, o)).sort((a, b) => b.v - a.v)};
 }
@@ -2210,17 +2136,17 @@ function scoreRows(){
   const S = planSupStats(HIST), U = new Map(underSup().map(r => [r.sup, r])), up = new Map(), cnt = new Map();
   for (const it of M.items){ cnt.set(it.s, (cnt.get(it.s) || 0) + 1); if (priceCh(it) > 0.005) up.set(it.s, (up.get(it.s) || 0) + 1); }
   return M.sups.map((s, i) => {
-    const u = U.get(s.name), st = S.get(s.name); if (!u && !st) return null;
-    const full = u && u.lines ? u.full / u.lines : null, lead = st ? st.lead : null, upc = up.get(i) || 0, ups = cnt.get(i) ? upc / cnt.get(i) : 0;
-    const fs = full == null ? 0.7 : full, ls = lead == null ? 0.7 : lead <= 1 ? 1 : lead <= 2 ? 0.85 : lead <= 4 ? 0.65 : 0.4, ps = Math.max(0, 1 - ups * 4);
-    return {s, i, full, lead, upc, ord:u ? u.ord : st.at.length, lost:u ? u.lost : 0, score:Math.round(100 * (0.5 * fs + 0.3 * ls + 0.2 * ps))};
+    const u = U.get(s.name), st = S.get(s.name); if (!u || !(u.full + u.part)) return null;   // после заказа ничего не привозил — оценивать нечего
+    const full = u.full / u.lines, lead = st ? st.lead : null, upc = up.get(i) || 0, ups = cnt.get(i) ? upc / cnt.get(i) : 0;
+    const fs = full, ls = lead == null ? 0.7 : lead <= 1 ? 1 : lead <= 2 ? 0.85 : lead <= 4 ? 0.65 : 0.4, ps = Math.max(0, 1 - ups * 4);
+    return {s, i, full, lead, upc, ord:u.ord, lost:u.lost, score:Math.round(100 * (0.5 * fs + 0.3 * ls + 0.2 * ps))};
   }).filter(Boolean).sort((a, b) => b.score - a.score);
 }
 const grade = v => v >= 85 ? ['отлично', 'g1'] : v >= 70 ? ['хорошо', 'g2'] : v >= 50 ? ['средне', 'g3'] : ['плохо', 'g4'];
 function scoreCard(){
   const R = scoreRows();
-  return `<div class="card score"><div class="pgh"><h3>Оценка поставщиков</h3><span class="mute" style="font-size:12px">по заказам из приложения</span></div>${R.length ? `<div class="pct"><div class="pcr hd"><span>Поставщик</span><span class="num">Оценка</span><span class="num">Привёз полностью</span><span class="num">Приход за</span><span class="num">Подорожало</span></div>${R.map(r => { const g = grade(r.score); return `<div class="pcr"><span class="pcn"><b>${esc(r.s.short)}</b><small>${fM.format(r.ord)} заказ.${r.lost ? ' · недовоз на ' + rub(r.lost) : ''}</small></span><span class="num"><span class="gr ${g[1]}">${r.score} · ${g[0]}</span></span><span class="num">${r.full == null ? '—' : Math.round(r.full * 100) + '%'}</span><span class="num">${r.lead == null ? '—' : '~' + fmtD(r.lead) + ' дн.'}</span><span class="num">${r.upc ? `<span class="pcx">${fM.format(r.upc)} тов.</span>` : '—'}</span></div>`; }).join('')}</div>
-<p class="mute" style="margin:8px 0 0;font-size:12.5px">Оценка из 100: половина — привозит ли всё заказанное, треть — как быстро привозит, остальное — как часто поднимает цены (за 30 дней).</p>` : '<div class="empty-s">Заказов ещё нет.</div>'}</div>`;
+  return `<div class="card score"><div class="pgh"><h3>Оценка поставщиков</h3><span class="mute" style="font-size:12px">по заказам из приложения</span></div>${R.length ? `<div class="pct"><div class="pcr hd"><span>Поставщик</span><span class="num">Оценка</span><span class="num">Привёз полностью</span><span class="num">Приход за</span><span class="num">Подорожало</span></div>${R.map(r => { const g = grade(r.score); return `<div class="pcr"><span class="pcn"><b>${esc(r.s.short)}</b><small>${fM.format(r.ord)} заказ.${r.lost ? ' · недовоз на ' + rub(r.lost) : ''}</small></span><span class="num"><span class="gr ${g[1]}">${r.score} · ${g[0]}</span></span><span class="num">${Math.round(r.full * 100)}%</span><span class="num">${r.lead == null ? '—' : '~' + fmtD(r.lead) + ' дн.'}</span><span class="num">${r.upc ? `<span class="pcx">${fM.format(r.upc)} тов.</span>` : '—'}</span></div>`; }).join('')}</div>
+<p class="mute" style="margin:8px 0 0;font-size:12.5px">Оценка из 100: половина — привозит ли всё заказанное, треть — как быстро привозит, остальное — как часто поднимает цены (за 30 дней). Кто после заказа ничего не привёз, тот здесь не показан — смотрите «Недопоставки».</p>` : '<div class="empty-s">Пока нет приходов по заказам из приложения.</div>'}</div>`;
 }
 
 /* ---------- Telegram-бот ---------- */
@@ -2259,14 +2185,7 @@ window.addEventListener('zkrole', e => { applyRole(e.detail); render(); renderDa
 
 /* ---------- настройки расчёта (вкладка «Данные») ---------- */
 function planBox(){
-  const now = Date.now(), act = (OPLAN.seasons || []).filter(s => { const r = planSeasonRange(s, now); return r && r[0] <= now; });
-  const S = planSupStats(HIST), fk = M ? M.sups.map(s => planFactK(s.name, S, DAYS)).filter(Boolean).length : 0;
-  const nSh = Object.keys(OPLAN.shelf || {}).filter(k => +OPLAN.shelf[k] > 0).length;
   return `<div class="card planbox" id="planBox"><h2>Расчёт заказа</h2>
-<div class="prow"><label class="chk"><input type="checkbox" id="pFact"${OPLAN.fact ? ' checked' : ''}> Срок поставки по факту</label><button type="button" class="btn sm" data-p="lead">Сроки по поставщикам</button></div>
-<p class="mute">Если дни поставки не заданы вручную, берётся: за сколько дней товар реально приходит (по отметкам прихода) + через сколько дней следующий заказ (по графику поставщика). Нужно хотя бы 2 пришедших заказа. ${OPLAN.fact ? `Сейчас посчитано для ${fM.format(fk)} поставщ.` : ''}</p>
-<div class="prow"><div><b>Сезоны и праздники</b><small>${(OPLAN.seasons || []).length ? `${OPLAN.seasons.length} пер.${act.length ? ' · сейчас: ' + [...new Set(act.map(s => s.name))].map(esc).join(', ') : ''}` : 'не заданы'}</small></div><button type="button" class="btn sm" data-p="season">Настроить</button></div>
-<div class="prow"><div><b>Скоропорт</b><small>${nSh ? `сроки годности заданы для ${nSh} групп` : 'не задан'}</small></div><button type="button" class="btn sm" data-p="shelf">Настроить</button></div>
 <div class="prow"><div><b>Бюджет закупки на неделю</b><small>с понедельника; 0 — без бюджета</small></div><span class="row" style="margin:0;gap:6px"><input type="number" id="pBudget" min="0" step="1000" inputmode="numeric" value="${+OPLAN.budget || ''}" placeholder="нет" style="width:130px"> ₽</span></div>
 </div>
 <div class="card planbox"><h2>Пользователь</h2>
@@ -2275,44 +2194,11 @@ ${IS_DEMO ? `<label class="fld">Роль<select id="pRole"><option value="admin"
 <div class="row"><button type="button" class="btn" id="pOff">Показать, как выглядит без интернета</button></div>`
   : `<p class="mute" style="margin:8px 0 0">Роль: <b>${ROLE === 'view' ? 'продавец — только просмотр' : 'закупщик — может делать заказы'}</b>. Роль задаётся ключом входа на сайте: ключ закупщика — setupAppKey, ключ продавца — setupViewKey.</p>`}</div>`;
 }
-function openLeads(){
-  const S = planSupStats(HIST);
-  const rows = M.sups.map((s, i) => ({s, i, st:S.get(s.name), f:planFactK(s.name, S, DAYS)})).filter(x => x.st).sort((a, b) => (b.f ? 1 : 0) - (a.f ? 1 : 0) || a.s.short.localeCompare(b.s.short));
-  openDrawer('Сроки по поставщикам', `<div class="sub">По заказам из приложения с отметками прихода.</div><div class="sec">${rows.length ? rows.map(x => `<div class="li"><div class="t"><b>${esc(x.s.short)}</b><small>${x.st.lead == null ? `пришедших заказов ${x.st.leads.length} — мало для расчёта` : `приходит за ~${fmtD(x.st.lead)} дн. (по ${x.st.leads.length} заказам)`}${x.f ? ` · следующий заказ через ${x.f.cyc} дн. (${x.f.src === 'график' ? 'по графику' : 'по истории'})` : x.st.lead != null ? ' · задайте дни заказа, чтобы посчитать' : ''}</small></div><div class="v">${x.f ? x.f.k + ' дн.' : '—'}</div></div>`).join('') : '<div class="empty-s">Пока нет заказов с отметками прихода.</div>'}</div>`, 'lead');
-}
-const groupsTree = () => { const t = new Map(); for (const it of M.items){ if (!it.gr || /^ъ?удален/i.test(it.gr)) continue; if (!t.has(it.gr)) t.set(it.gr, new Set()); if (it.g) t.get(it.gr).add(it.g); } return [...t].sort((a, b) => a[0].localeCompare(b[0])).map(([g, s]) => [g, [...s].sort()]); };
-function seasonRow(s, k, T){
-  const opt = (v, t) => `<option value="${esc(v)}"${(s.grp || '') === v ? ' selected' : ''}>${esc(t)}</option>`;
-  return `<div class="ssr" data-k="${k}"><input class="ssn" value="${esc(s.name || '')}" placeholder="Название" aria-label="Название"><span class="ssd"><input class="ssf" value="${esc(s.from || '')}" placeholder="дд.мм" inputmode="numeric" aria-label="С"> – <input class="sst" value="${esc(s.to || '')}" placeholder="дд.мм" inputmode="numeric" aria-label="По"></span>
-<select class="ssg" aria-label="Группа">${opt('', 'все товары')}${T.map(([g, subs]) => `<optgroup label="${esc(g)}">${opt(g, 'вся группа «' + g + '»')}${subs.map(x => opt(x, x)).join('')}</optgroup>`).join('')}</select>
-<span class="ssk">спрос ×<input class="ssv" type="number" min="0.1" max="5" step="0.05" value="${s.k || 1.2}" aria-label="Коэффициент"></span><button type="button" class="btn sm" data-ss="del" aria-label="Удалить период">×</button></div>`;
-}
-function readSeasons(){ return [...document.querySelectorAll('#ssList .ssr')].map(r => ({name:r.querySelector('.ssn').value.trim() || 'Сезон', from:r.querySelector('.ssf').value.trim(), to:r.querySelector('.sst').value.trim(), grp:r.querySelector('.ssg').value, k:Math.round(Math.max(0.1, Math.min(5, +r.querySelector('.ssv').value || 1)) * 100) / 100})); }
-function openSeasons(list){
-  const L = list || OPLAN.seasons || [], T = groupsTree();
-  openDrawer('Сезоны и праздники', `<div class="sub">В эти даты спрос умножается на коэффициент. Заказ увеличивается заранее — когда до начала остаётся меньше срока поставки. Коэффициент меньше 1 — спад спроса.</div>
-<div class="sec" id="ssList">${L.length ? L.map((s, k) => seasonRow(s, k, T)).join('') : '<div class="empty-s">Периодов нет.</div>'}</div>
-<div class="acts"><button type="button" class="btn" data-ss="add">+ Период</button><button type="button" class="btn" data-ss="ny">+ Новый год</button><button type="button" class="btn" data-ss="ram">+ Рамадан</button><button type="button" class="btn pri" data-ss="save">Сохранить</button></div>`, 'season');
-}
-function openShelf(){
-  const T = groupsTree(), v = k => +(OPLAN.shelf || {})[k] || '';
-  openDrawer('Скоропорт', `<div class="sub">Срок годности в днях. Приложение не закажет больше, чем успеет продаться за этот срок. Срок подгруппы важнее срока группы.</div>
-<div class="sec">${T.map(([g, subs]) => `<div class="shr shg"><b>${esc(g)}</b><input type="number" min="0" step="1" inputmode="numeric" data-sk="gr:${esc(g)}" value="${v('gr:' + g)}" placeholder="—" aria-label="Срок годности группы ${esc(g)}"> дн.</div>${subs.map(x => `<div class="shr"><span>${esc(x)}</span><input type="number" min="0" step="1" inputmode="numeric" data-sk="g:${esc(x)}" value="${v('g:' + x)}" placeholder="—" aria-label="Срок годности ${esc(x)}"> дн.</div>`).join('')}`).join('')}</div>
-<div class="acts"><button type="button" class="btn pri" data-sh="save">Сохранить</button></div>`, 'shelf');
-}
-const NEXT_RAMADAN = [['17.02.2026', '19.03.2026'], ['08.02.2027', '09.03.2027'], ['28.01.2028', '26.02.2028']];
-function ramadan(){ const now = Date.now(), r = NEXT_RAMADAN.find(([, b]) => { const [d, m, y] = b.split('.'); return new Date(+y, +m - 1, +d).getTime() >= now; }) || NEXT_RAMADAN[NEXT_RAMADAN.length - 1]; return {name:'Рамадан ' + r[0].slice(-4), from:r[0].slice(0, 5), to:r[1].slice(0, 5), grp:'', k:1.3}; }
 
 /* ---------- обёртки ---------- */
 {
   const _r = render; render = function(){ applyPlan(); _r(); };
   const _rf = renderFoot; renderFoot = function(){ _rf(); if (M) renderBudget(); };
-  const _oc = openCard; openCard = function(it){ _oc(it); if (!it) return; const h = planNote(it), s = document.querySelector('#dwB .stats'); if (h && s) s.insertAdjacentHTML('afterend', h); };
-  const _et = extraTags; extraTags = function(it, tags){
-    _et(it, tags);
-    if (it.ps) tags.push(`<span class="tag ssn" title="Сезон «${esc(it.ps.s.name)}»: спрос ×${fmtK(it.ps.k)}">${esc(it.ps.s.name)} ×${fmtK(it.ps.k)}</span>`);
-    if (it.cap && it.cap.cut) tags.push(`<span class="tag shf" title="Срок годности ${it.cap.days} дн. — заказ урезан до того, что успеет продаться">скоропорт ${it.cap.days} дн.</span>`);
-  };
   const _po = persistOrder; persistOrder = async function(doc){
     if (ROLE === 'view') throw new Error('режим просмотра — сохранять заказы нельзя');
     if (ME) doc.by = ME;
@@ -2354,98 +2240,35 @@ $('hist').addEventListener('click', e => {
 }, true);
 $('v-data').addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'pFact'){ OPLAN.fact = t.checked; savePlan(); toast(OPLAN.fact ? 'Срок поставки берётся по факту' : 'Срок поставки — из «Точки запаса»'); }
-  else if (t.id === 'pBudget'){ OPLAN.budget = Math.max(0, Math.round(+t.value || 0)); savePlan(); toast(OPLAN.budget ? 'Бюджет недели: ' + rub(OPLAN.budget) : 'Бюджет отключён'); }
+  if (t.id === 'pBudget'){ OPLAN.budget = Math.max(0, Math.round(+t.value || 0)); savePlan(); toast(OPLAN.budget ? 'Бюджет недели: ' + rub(OPLAN.budget) : 'Бюджет отключён'); }
   else if (t.id === 'pMe'){ ME = t.value.trim().slice(0, 40); LS.set('zakaz.me.v1', ME); toast(ME ? 'Имя сохранено' : 'Имя убрано'); }
   else if (t.id === 'pRole'){ applyRole(t.value); render(); renderData(); toast(ROLE === 'view' ? 'Режим продавца: только просмотр' : 'Режим закупщика'); }
 });
 $('v-data').addEventListener('click', e => {
-  const p = e.target.closest('[data-p]'); if (p && M){ if (p.dataset.p === 'lead') openLeads(); else if (p.dataset.p === 'season') openSeasons(); else openShelf(); return; }
   if (e.target.id === 'pOff'){ let el = $('zkOff'); if (!el){ document.body.insertAdjacentHTML('beforeend', '<div class="zkoff" id="zkOff" role="status"></div>'); el = $('zkOff'); } const on = el.hidden !== false || !el.textContent; el.textContent = 'Нет связи — данные от ' + new Date(Date.now() - 2 * 3600e3).toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) + ' · заказов в очереди: 1, отправятся, когда появится интернет'; el.hidden = !on; e.target.textContent = on ? 'Убрать пример' : 'Показать, как выглядит без интернета'; }
 });
 $('dwB').addEventListener('click', e => {
   const c = e.target.closest('[data-cut]');
   if (c){ const list = c.dataset.cut === 'all' ? CUTL.map(x => x.it) : [CUTL[+c.dataset.cut].it]; unselect(list); toast(list.length > 1 ? `Убрано из заказа: ${list.length} поз.` : 'Убрано: ' + list[0].n); if (budgetInfo() && budgetInfo().left < 0) openCut(); else closeDrawer(); return; }
-  const s = e.target.closest('[data-ss]');
-  if (s){ const L = readSeasons(), a = s.dataset.ss;
-    if (a === 'add'){ L.push({name:'', from:'', to:'', grp:'', k:1.2}); openSeasons(L); }
-    else if (a === 'ny'){ L.push({name:'Новый год', from:'20.12', to:'07.01', grp:'', k:1.3}); openSeasons(L); }
-    else if (a === 'ram'){ L.push(ramadan()); openSeasons(L); }
-    else if (a === 'del'){ L.splice(+s.closest('.ssr').dataset.k, 1); openSeasons(L); }
-    else { const bad = L.find(x => !/^\d{1,2}\.\d{1,2}$/.test(x.from) || !/^\d{1,2}\.\d{1,2}$/.test(x.to)); if (bad){ toast('Даты пишите так: 20.12'); return; } OPLAN.seasons = L; savePlan(); closeDrawer(); toast('Сезоны сохранены'); }
-    return; }
-  if (e.target.closest('[data-sh]')){ const sh = {}; document.querySelectorAll('#dwB [data-sk]').forEach(i => { const v = Math.round(+i.value || 0); if (v > 0) sh[i.dataset.sk] = v; }); OPLAN.shelf = sh; savePlan(); closeDrawer(); toast('Сроки годности сохранены'); }
 }, true);
 window.zkQueueSent = n => { toast(`Связь появилась: отправлено заказов из очереди — ${n}`); if (typeof loadHist === 'function') loadHist(); };
 applyRole(ROLE);
 
-/* ===== 13. Продажи из 1С: сравнение с таблицей и ABC по категориям ===== */
-OPLAN = Object.assign({src:'table', abc:'class'}, OPLAN);
+/* ===== 13. Продажи из 1С и ABC по категориям ===== */
+OPLAN = Object.assign({abc:'class'}, OPLAN);
 const oldAbc = it => it.abc0 !== undefined ? it.abc0 : it.abc;
-const salesK = it => { const p = planLead(it, M.sups[it.s].name, OPLAN); return p.src === 'table' && it.pk ? it.pk.k : p.k; };
-function daysCtl(it){
-  if (it.mn == null && !(it.s2 && it.s2.d > 0)) return '';
-  const p = planLead(it, M.sups[it.s].name, OPLAN), k = salesK(it);
-  const src = p.src === 'item' ? 'задано для этого товара' : p.src === 'sup' ? 'срок поставщика' : p.src === 'all' ? 'общий срок' : it.pk ? 'по факту прихода' : 'из «Точки запаса»';
-  return `<div class="dctl"><div><b>Дни поставки</b><small>${src}</small></div>${ROLE === 'view' ? `<b>${k} дн.</b>` : `<span class="dcin"><button type="button" class="btn sm" data-dk="-1" aria-label="Меньше дней">−</button><input type="number" id="cDaysK" data-i="${it.i}" min="1" max="120" step="1" inputmode="numeric" value="${k}" aria-label="Дни поставки этого товара"><button type="button" class="btn sm" data-dk="1" aria-label="Больше дней">+</button></span>${p.src === 'item' ? '<button type="button" class="lnk" data-dk="0">сбросить</button>' : ''}`}</div>`;
-}
-let DKT = 0;
-function setItemDays(it, v){
-  const o = Object.assign({}, OPLAN.leadi || {}), k = planKey(it); if (v > 0) o[k] = v; else delete o[k];
-  OPLAN.leadi = o; LS.set('zakaz.plan.v1', OPLAN); render(); renderData();
-  clearTimeout(DKT); DKT = setTimeout(() => keySet('zakaz.plan.v1', OPLAN), 900);
-  const top = $('dwB').scrollTop; openCard(M.items[it.i]); $('dwB').scrollTop = top;
-}
-$('dwB').addEventListener('change', e => { if (e.target.id === 'cDaysK') setItemDays(M.items[+e.target.dataset.i], leadVal(e.target.value)); });
-$('dwB').addEventListener('click', e => { const b = e.target.closest('[data-dk]'), i = $('cDaysK'); if (!b || !i) return; const d = +b.dataset.dk; setItemDays(M.items[+i.dataset.i], d ? Math.max(1, Math.min(120, (leadVal(i.value) || 1) + d)) : 0); });
 function salesNote(it){
-  const s = it.s2; if (!s || !RAW.sl) return '';
-  const K = salesK(it), mn2 = s.d * K * (1 + s.cv), mx2 = mn2 + s.d * K, b = it.b || {}, gp = s.cost == null ? null : s.rev - s.cost, o = oldAbc(it);
-  return `<div class="sec"><h4>Таблица и продажи из 1С</h4><div class="cmp"><div class="ch"><span></span><span>По таблице</span><span>По продажам</span></div>
-<div><span>Спрос в день</span><span>${it.d == null ? '—' : fmtC(it.d)}</span><b>${fmtC(s.d)}</b></div>
-<div><span>Коэф. вариации${s.nw ? `<small>по продажам — ${s.byM ? 'по месяцам' : 'по неделям'} за ${s.nw >= 50 ? 'год' : s.nw + ' нед.'}</small>` : ''}</span><span>${it.cv == null ? '—' : fmtK(it.cv)}</span><b>${fmtK(s.cv)}</b></div>
-<div><span>Дни поставки</span><span>${it.k || '—'}</span><b>${K}</b></div>
-<div><span>Мин–макс</span><span>${b.mn == null ? '—' : nf(b.mn) + '–' + nf(b.mx)}</span><b>${s.d > 0 ? nf(Math.round(mn2 * 10) / 10) + '–' + nf(Math.round(mx2 * 10) / 10) : it.st > 0 ? 'не заказывать' : '—'}</b></div>
-<div><span>Рейтинг</span><span>${o ? rateHtml(o) : '—'}</span><b>${it.abc2 ? rateHtml(it.abc2) : '—'}</b></div></div>
-<p class="mute" style="margin:8px 0 0;font-size:12.5px">Продано ${nf(Math.round(s.q * 10) / 10)} ${esc(it.u)} за ${s.days} дн., когда товар был на полке · выручка ${rub(s.rev)}${gp != null ? ` · прибыль ${rub(gp)}${s.cost > 0 ? ' (наценка ' + Math.round(gp / s.cost * 100) + '%)' : ''}` : ''}.${it.abcCat ? ` Рейтинг — среди товаров «${esc(it.abcCat)}».` : ''} Сейчас в расчёте: ${OPLAN.src === 'sales' ? 'продажи' : 'таблица'}.</p></div>`;
-}
-function salesCompare(){
-  const seen = new Set(); let up = 0, dn = 0, eq = 0;
-  for (const it of M.items){ if (seen.has(it.nk) || !isChosen(it)) continue; seen.add(it.nk); const s = it.s2, b = it.b; if (!s || !(s.d > 0) || !b || b.mn == null) continue; const mn2 = s.d * salesK(it) * (1 + s.cv); if (mn2 > b.mn * 1.2) up++; else if (mn2 < b.mn * 0.8) dn++; else eq++; }
-  return {up, dn, eq};
+  const s = it.s2, cost = s && s.gp != null ? s.revc - s.gp : 0, o = oldAbc(it); if (it.mn == null && !s) return '';
+  const r = (n, v) => `<div><span>${n}</span><b>${v}</b></div>`;
+  return `<div class="sec"><h4>Из файла «Точка запаса»</h4><div class="cmp">${it.mn == null ? r('Мин и макс', 'товара нет в файле') : r('Мин', nf(it.mn)) + r('Макс', nf(it.mx)) + r('Спрос в день', it.d == null ? '—' : fmtC(it.d)) + r('Коэф. вариации', it.cv == null ? '—' : fmtK(it.cv)) + r('План время выполнения заказа', it.k ? it.k + ' дн.' : '—')}</div>
+${s && RAW.sl ? `<p class="mute" style="margin:8px 0 0;font-size:12.5px">Продано по 1С ${nf(Math.round(s.q * 10) / 10)} ${esc(it.u)} за последние ${RAW.sl.days} дн. · выручка ${rub(s.rev)}.${s.gp != null ? ` Прибыль за ${esc(RAW.sl.closed || 'период')}: ${rub(s.gp)}${cost > 0 ? ', наценка ' + Math.round(s.gp / cost * 100) + '%' : ''}.` : ''}${it.abc2 ? ` Рейтинг среди товаров «${esc(it.abcCat)}»: ${rateHtml(it.abc2)}${o && o !== it.abc2 ? `, в классификаторе ${rateHtml(o)}` : ''}.` : ''}</p>` : ''}</div>`;
 }
 function salesRows(){
-  if (!RAW.sl) return '<div class="prow"><div><b>Продажи из 1С</b><small>пока не загружены — нужна выгрузка «Продажи по дням»</small></div></div>' + leadRow();
-  const c = salesCompare(), n = (RAW.sl.rows || []).length;
-  return `<div class="prow"><div><b>Мин и макс считать</b><small>спрос — за последние ${RAW.sl.days} дн., коэффициент вариации — за год; товаров с продажами: ${fM.format(n)}. По продажам запас больше у ${fM.format(c.up)}, меньше у ${fM.format(c.dn)}, примерно так же у ${fM.format(c.eq)} товаров.</small></div><select id="pSrc" aria-label="Источник для мин и макс"><option value="table"${OPLAN.src !== 'sales' ? ' selected' : ''}>по «Точке запаса»</option><option value="sales"${OPLAN.src === 'sales' ? ' selected' : ''}>по продажам из 1С</option></select></div>
-${leadRow()}<div class="prow"><div><b>Рейтинг ABC</b><small>по продажам — внутри категории классификатора: выручка, прибыль, количество; 80 / 15 / 5 %</small></div><select id="pAbc" aria-label="Источник рейтинга"><option value="class"${OPLAN.abc !== 'sales' ? ' selected' : ''}>из классификатора</option><option value="sales"${OPLAN.abc === 'sales' ? ' selected' : ''}>по продажам</option></select></div>`;
+  if (!RAW.sl) return '<div class="prow"><div><b>Продажи из 1С</b><small>пока не загружены — нужна выгрузка «Продажи по дням»</small></div></div>';
+  return `<div class="prow"><div><b>Рейтинг ABC</b><small>по продажам — внутри категории классификатора: выручка, прибыль, количество; 80 / 15 / 5 %</small></div><select id="pAbc" aria-label="Источник рейтинга"><option value="class"${OPLAN.abc !== 'sales' ? ' selected' : ''}>из классификатора</option><option value="sales"${OPLAN.abc === 'sales' ? ' selected' : ''}>по продажам</option></select></div>`;
 }
-const cntPos = o => Object.values(o || {}).filter(v => +v > 0).length;
-function leadRow(){
-  const n = cntPos(OPLAN.leads), m = cntPos(OPLAN.leadi);
-  return `<div class="prow leadrow"><div><b>Дни поставки</b><small>общий срок для всех; пусто — ${OPLAN.fact ? 'по факту прихода, а где его нет — ' : ''}из «Точки запаса».${n ? ` Поставщиков со своим сроком: ${fM.format(n)}.` : ''}${m ? ` Товаров со своим сроком: ${fM.format(m)} <button type="button" class="lnk" id="pLeadI">показать</button>` : ' Для одного товара срок меняется в его карточке.'}</small></div><span class="row" style="margin:0;gap:6px"><input type="number" id="pLead" min="1" max="120" step="1" inputmode="numeric" value="${+OPLAN.lead0 || ''}" placeholder="из таблицы" aria-label="Дни поставки для всех" style="width:130px"> дн.<button type="button" class="btn sm" id="pLeadS">По поставщикам</button></span></div>`;
-}
-function openItemLeads(){
-  const o = OPLAN.leadi || {}, seen = new Set(), L = M.items.filter(it => +o[planKey(it)] > 0 && isChosen(it) && !seen.has(it.nk) && seen.add(it.nk));
-  openDrawer('Дни поставки по товарам', `<div class="sub">Товары, которым вы задали свой срок. Нажмите на товар, чтобы изменить.</div><div class="sec">${L.map(it => `<div class="li"><div class="t"><b class="opn" data-i="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>${esc(M.sups[it.s].short)}${it.k ? ` · в таблице ${it.k} дн.` : ''}</small></div><div class="v">${o[planKey(it)]} дн.</div></div>`).join('') || '<div class="empty-s">Таких товаров сейчас нет.</div>'}</div>
-<div class="acts"><button type="button" class="btn" id="liClear">Сбросить у всех</button></div>`, 'pg');
-}
-function openSupLeads(){
-  const L = M.sups.map(s => s).sort((a, b) => a.short.localeCompare(b.short)), v = OPLAN.leads || {};
-  openDrawer('Дни поставки', `<div class="sub">Свой срок для поставщика. Пусто — общий срок${+OPLAN.lead0 ? ` (${+OPLAN.lead0} дн.)` : ' из «Точки запаса»'}. Срок, заданный отдельному товару, важнее.</div>
-<div class="sec"><input id="slQ" placeholder="Найти поставщика" autocomplete="off" aria-label="Найти поставщика" style="width:100%;margin-bottom:8px"><div id="slL">${L.map(s => `<div class="shr shg" data-nm="${esc(NK(s.name))}"><b>${esc(s.short)}</b><input type="number" min="1" max="120" step="1" inputmode="numeric" data-sl="${esc(s.name)}" value="${+v[s.name] || ''}" placeholder="${+OPLAN.lead0 || '—'}" aria-label="Дни поставки: ${esc(s.short)}"> дн.</div>`).join('')}</div></div>
-<div class="acts"><button type="button" class="btn pri" id="slSave">Сохранить</button></div>`, 'slead');
-}
-const leadVal = x => { const v = Math.round(+x || 0); return v > 0 ? Math.min(120, v) : 0; };
-$('dwB').addEventListener('input', e => { if (e.target.id !== 'slQ') return; const q = NK(e.target.value); document.querySelectorAll('#slL [data-nm]').forEach(r => { r.hidden = !!q && !r.dataset.nm.includes(q); }); });
-$('dwB').addEventListener('click', e => {
-  if (e.target.id !== 'slSave') return;
-  const o = {}; document.querySelectorAll('#slL [data-sl]').forEach(i => { const v = leadVal(i.value); if (v) o[i.dataset.sl] = v; });
-  OPLAN.leads = o; savePlan(); closeDrawer(); toast('Дни поставки сохранены');
-});
-$('v-data').addEventListener('click', e => { if (e.target.id === 'pLeadS' && M) openSupLeads(); if (e.target.id === 'pLeadI' && M) openItemLeads(); });
-$('dwB').addEventListener('click', e => { if (e.target.id === 'liClear'){ OPLAN.leadi = {}; savePlan(); closeDrawer(); toast('Сроки по товарам сброшены'); } });
 let ABCD = [];
+let ABCALL = false;
 function abcCard(){
   if (!RAW.sl) return '';
   const cats = new Map(), seen = new Set(); let same = 0, tot = 0;
@@ -2456,49 +2279,47 @@ function abcCard(){
     const o = oldAbc(it); if (o){ tot++; if (o === it.abc2) same++; else c.diff++; }
     cats.set(it.abcCat, c);
   }
-  ABCD = [...cats.values()].sort((a, b) => b.rev - a.rev);
+  ABCD = [...cats.values()].sort((a, b) => (a.cat === 'Без категории') - (b.cat === 'Без категории') || b.rev - a.rev);
+  const noC = ABCD.length && ABCD[ABCD.length - 1].cat === 'Без категории' ? ABCD[ABCD.length - 1] : null, lim = ABCALL ? ABCD.length : 20;
   return `<div class="card abc"><div class="pgh"><h3>ABC по категориям</h3><span class="mute" style="font-size:12px">по продажам за ${RAW.sl.days} дн.</span></div>
 <div class="kp2"><div><b>${fM.format(ABCD.length)}</b><span>категорий</span></div><div><b>${tot ? Math.round(same / tot * 100) + '%' : '—'}</b><span>совпадает с классификатором</span></div></div>
-<div class="pct"><div class="pcr hd"><span>Категория</span><span class="num">A · B · C</span><span class="num">Выручка</span><span class="num">Не совпадает</span></div>${ABCD.map((c, k) => `<button type="button" class="pcr" data-abck="${k}"><span class="pcn"><b>${esc(c.cat)}</b><small>${fM.format(c.n)} товаров</small></span><span class="num"><span class="abcn"><i class="a">${c.A}</i><i class="b">${c.B}</i><i class="c">${c.C}</i></span></span><span class="num">${rub(c.rev)}</span><span class="num">${c.diff ? `<span class="pcx">${fM.format(c.diff)}</span>` : '—'}</span></button>`).join('')}</div>
-<p class="mute" style="margin:8px 0 0;font-size:12.5px">Буквы: выручка, прибыль, количество. Внутри каждой категории: A — первые 80%, B — следующие 15%, C — остальное. Категории меньше 4 товаров сравниваются по подгруппе.</p></div>`;
+<div class="pct"><div class="pcr hd"><span>Категория</span><span class="num">A · B · C</span><span class="num">Выручка</span><span class="num">Не совпадает</span></div>${ABCD.slice(0, lim).map((c, k) => `<button type="button" class="pcr" data-abck="${k}"><span class="pcn"><b>${esc(c.cat)}</b><small>${fM.format(c.n)} товаров</small></span><span class="num"><span class="abcn"><i class="a">${c.A}</i><i class="b">${c.B}</i><i class="c">${c.C}</i></span></span><span class="num">${rub(c.rev)}</span><span class="num">${c.diff ? `<span class="pcx">${fM.format(c.diff)}</span>` : '—'}</span></button>`).join('')}</div>${ABCD.length > lim ? `<button type="button" class="btn" id="abcAll" style="margin-top:10px">Показать все ${fM.format(ABCD.length)}</button>` : ''}${noC ? `<p style="margin:10px 0 0;font-size:13px">Без категории в классификаторе: <b>${fM.format(noC.n)}</b> товаров, выручка ${rub(noC.rev)}. <button type="button" class="lnk" data-abck="${ABCD.length - 1}">Показать</button></p>` : ''}
+<p class="mute" style="margin:8px 0 0;font-size:12.5px">Буквы: выручка, прибыль, количество. Внутри каждой категории: A — первые 80%, B — следующие 15%, C — остальное. Категории меньше 4 товаров сравниваются по подгруппе.${RAW.sl.closed ? ` Прибыль — за ${esc(RAW.sl.closed)}: себестоимость 1С считает при закрытии месяца.` : ''}</p></div>`;
 }
 function openAbc(c){
-  openDrawer(c.cat, `<div class="sub">${fM.format(c.n)} товаров · выручка ${rub(c.rev)} · рейтинг по продажам и из классификатора</div><div class="sec">${c.items.slice().sort((a, b) => b.s2.rev - a.s2.rev).map(it => { const o = oldAbc(it); return `<div class="li"><div class="t"><b class="opn" data-i="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>выручка ${rub(it.s2.rev)}${it.s2.cost != null ? ' · прибыль ' + rub(it.s2.rev - it.s2.cost) : ''} · продано ${nf(Math.round(it.s2.q * 10) / 10)} ${esc(it.u)}</small></div><div class="v">${rateHtml(it.abc2)}${o && o !== it.abc2 ? `<small class="was">было ${rateHtml(o)}</small>` : ''}</div></div>`; }).join('')}</div>`, 'pg');
+  openDrawer(c.cat, `<div class="sub">${fM.format(c.n)} товаров · выручка ${rub(c.rev)} · рейтинг по продажам и из классификатора${c.items.length > 300 ? ' · показаны первые 300' : ''}</div><div class="sec">${c.items.slice().sort((a, b) => b.s2.rev - a.s2.rev).slice(0, 300).map(it => { const o = oldAbc(it); return `<div class="li"><div class="t"><b class="opn" data-i="${it.i}" role="button" tabindex="0">${esc(it.n)}</b><small>выручка ${rub(it.s2.rev)}${it.s2.gp != null ? ' · прибыль ' + rub(it.s2.gp) : ''} · продано ${nf(Math.round(it.s2.q * 10) / 10)} ${esc(it.u)}</small></div><div class="v">${rateHtml(it.abc2)}${o && o !== it.abc2 ? `<small class="was">было ${rateHtml(o)}</small>` : ''}</div></div>`; }).join('')}</div>`, 'pg');
 }
 {
-  const _oc = openCard; openCard = function(it){ _oc(it); if (!it) return; const h = salesNote(it), sec = document.querySelector('#dwB .sec'), st = document.querySelector('#dwB .stats'); if (st) st.insertAdjacentHTML('afterend', daysCtl(it)); if (h && sec) sec.insertAdjacentHTML('beforebegin', h); };
-  const _rd = renderData; renderData = function(){ _rd(); $('leadOld').hidden = $('leadOldP').hidden = !(+SET.lead > 0); const h = document.querySelector('#planBox h2'); if (h && M) h.insertAdjacentHTML('afterend', salesRows()); };
+  const _oc = openCard; openCard = function(it){ _oc(it); if (!it) return; const h = salesNote(it), sec = document.querySelector('#dwB .sec'); if (h && sec) sec.insertAdjacentHTML('beforebegin', h); };
+  const _rd = renderData; renderData = function(){ _rd(); const h = document.querySelector('#planBox h2'); if (h && M) h.insertAdjacentHTML('afterend', salesRows()); };
   const _ran = renderAn; renderAn = function(){ _ran(); if (!M) return; const el = $('an'), sc = el.querySelector('.score'), h = abcCard(); if (sc) sc.insertAdjacentHTML('beforebegin', h); else el.insertAdjacentHTML('beforeend', h); };
 }
 $('v-data').addEventListener('change', e => {
-  if (e.target.id === 'pSrc'){ OPLAN.src = e.target.value; savePlan(); toast(OPLAN.src === 'sales' ? 'Мин и макс считаются по продажам из 1С' : 'Мин и макс — по «Точке запаса»'); }
-  if (e.target.id === 'pLead'){ OPLAN.lead0 = leadVal(e.target.value); savePlan(); toast(OPLAN.lead0 ? `Дни поставки для всех: ${OPLAN.lead0}` : 'Дни поставки — из «Точки запаса»'); }
   if (e.target.id === 'pAbc'){ OPLAN.abc = e.target.value; savePlan(); toast(OPLAN.abc === 'sales' ? 'Рейтинг — по продажам внутри категорий' : 'Рейтинг — из классификатора'); }
 });
-$('an').addEventListener('click', e => { const b = e.target.closest('[data-abck]'); if (b) openAbc(ABCD[+b.dataset.abck]); });
+$('an').addEventListener('click', e => { const b = e.target.closest('[data-abck]'); if (b) openAbc(ABCD[+b.dataset.abck]); if (e.target.id === 'abcAll'){ ABCALL = true; const y = scrollY; renderAn(); scrollTo(0, y); } });
 
 /* ===== 14. Заказ файлом для 1С, сигнал о выгрузках, недостача ===== */
-/* --- 1. файл для команды 1С «Загрузить из внешнего файла» --- */
-const HEAD1C = ['Штрихкод', 'Артикул', 'Номенклатура', 'Количество', 'Цена'];
+/* --- 1. таблица для команды 1С «Загрузить из внешнего файла»: Штрихкод, Код, Артикул, Номенклатура, Количество, Цена. Вставляется из буфера, без заголовка --- */
 function rows1c(o){
   const A = new Map(), N = new Map();
   if (M) for (const it of M.items){ if (!it.bc) continue; const c = String(it.bc).split(/[;,\s]+/)[0]; if (it.a && !A.has(NK(it.a))) A.set(NK(it.a), c); if (!N.has(it.nk)) N.set(it.nk, c); }
-  return (o.lines || []).filter(l => +l.q > 0).map(l => [(l.a && A.get(NK(l.a))) || N.get(NK(l.n)) || '', l.a || '', l.n || '', +l.q, l.p == null ? '' : +l.p]);
+  return (o.lines || []).filter(l => +l.q > 0).map(l => [(l.a && A.get(NK(l.a))) || N.get(NK(l.n)) || '', '', l.a || '', l.n || '', +l.q, l.p == null ? '' : +l.p]);
 }
 let O1C = null;
 function open1c(o){
-  O1C = o; const R = rows1c(o), no = R.filter(r => !r[0] && !r[1]).length;
+  O1C = o; const R = rows1c(o), no = R.filter(r => !r[0] && !r[2]).length;
   openDrawer('Заказ в 1С', `<div class="sub">${esc(shortName(o.sup))} · ${fM.format(R.length)} поз. · ${rub(o.total)}</div>
-<div class="acts" style="margin-top:12px"><button type="button" class="btn pri" data-1c="file">Скачать файл</button><button type="button" class="btn" data-1c="copy">Скопировать</button></div>
-<div class="sec"><h4>Как загрузить</h4><ol class="st1c"><li>В 1С создайте «Заказ поставщику», выберите поставщика и склад.</li><li>На вкладке «Товары» откройте «Заполнить» → «Загрузить из внешнего файла».</li><li>Выберите скачанный файл или вставьте скопированную таблицу.</li><li>Проверьте, что 1С нашла все ${fM.format(R.length)} позиций, и запишите заказ.</li></ol></div>
+<div class="acts" style="margin-top:12px"><button type="button" class="btn pri" data-1c="copy">Скопировать</button><button type="button" class="btn" data-1c="file">Скачать файл</button></div>
+<div class="sec"><h4>Как загрузить</h4><ol class="st1c"><li>В 1С создайте «Заказ поставщику», выберите поставщика и склад.</li><li>На вкладке «Товары» откройте «Заполнить» → «Загрузить из внешнего файла».</li><li>Нажмите здесь «Скопировать», в 1С встаньте в первую ячейку под «Штрихкод» и нажмите Ctrl+V, потом «Далее».</li><li>Проверьте, что 1С нашла все ${fM.format(R.length)} позиций, и запишите заказ.</li></ol><p class="mute" style="font-size:12.5px;margin:10px 0 0">С телефона: скачайте файл, откройте его на компьютере, выделите всё (Ctrl+A), скопируйте и вставьте в 1С так же.</p></div>
 <p class="mute" style="font-size:12.5px;margin:10px 0 0">1С узнаёт товар по штрихкоду или артикулу.${no ? ` <b class="pcx">Без штрихкода и артикула: ${fM.format(no)}</b> — их 1С будет искать по названию.` : ''}</p>`, '1c');
 }
 $('dwB').addEventListener('click', e => {
   const b = e.target.closest('[data-1c]'); if (!b || !O1C) return;
   const R = rows1c(O1C);
-  if (b.getAttribute('data-1c') === 'copy'){ copyText([HEAD1C].concat(R).map(r => r.map(v => typeof v === 'number' ? String(v).replace('.', ',') : v).join('\t')).join('\n')); return; }
+  if (b.getAttribute('data-1c') === 'copy'){ copyText(R.map(r => r.map(v => typeof v === 'number' ? String(v).replace('.', ',') : v).join('\t')).join('\n')); return; }
   if (typeof XLSX === 'undefined') return toast('Библиотека Excel не загрузилась — скопируйте таблицу');
-  const ws = XLSX.utils.aoa_to_sheet([HEAD1C].concat(R)); ws['!cols'] = [{wch:16}, {wch:12}, {wch:60}, {wch:11}, {wch:11}];
+  const ws = XLSX.utils.aoa_to_sheet(R); ws['!cols'] = [{wch:16}, {wch:8}, {wch:12}, {wch:60}, {wch:11}, {wch:11}];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Товары');
   saveXlsx(wb, `Для 1С ${safeFile(O1C.sup)} ${new Date(O1C.at).toLocaleDateString('ru-RU').replace(/\./g, '-')}.xlsx`);
 });
@@ -2524,13 +2345,15 @@ function gapRows(){
   const by = new Map(G.rows.map(r => [String(r[0]), r])), seen = new Set(), plus = [], minus = []; let gone = 0;
   for (const it of M.items){
     if (seen.has(it.nk)) continue; seen.add(it.nk);
-    const r = by.get(NK(it.a)) || by.get(it.nk), pr = it.p || it.lp || 0; if (!r || !pr) continue;
+    const r = by.get(NK(it.a)) || by.get(it.nk), pp = it.p || it.lp || 0, sp = it.s2 && it.s2.q > 0 ? it.s2.rev / it.s2.q : 0, pr = pp && sp ? Math.min(pp, sp) : pp || sp; if (!r || !pr) continue;   // закупка бывает за упаковку, а продажа — поштучно
     const d = r[1] - r[2]; gone += r[1] * pr;
-    if (Math.abs(d) < Math.max(it.u === 'кг' ? 0.3 : 1, Math.max(r[1], r[2]) * 0.05)) continue;
-    (d > 0 ? plus : minus).push({it, gone:r[1], sold:r[2], d, v:d * pr});
+    if (Math.abs(d) < Math.max(it.u === 'кг' ? 0.3 : 1, Math.max(r[1], r[2]) * 0.05, it.s2 ? it.s2.d * 2 : 0)) continue;
+    const one = r[3] && Math.abs(r[4]) >= Math.abs(d) * 0.6 && r[4] * d > 0;   // почти всё ушло за один день
+    (d > 0 ? plus : minus).push({it, gone:r[1], sold:r[2], d, v:d * pr, day:one ? r[3] : 0, dq:one ? Math.abs(r[4]) : 0});
   }
   plus.sort((a, b) => b.v - a.v); minus.sort((a, b) => a.v - b.v);
-  return {days:G.days, plus, minus, sum:plus.reduce((a, x) => a + x.v, 0), gone};
+  const byDay = new Map(); for (const x of plus) if (x.day){ const o = byDay.get(x.day) || {v:0, n:0}; o.v += x.v; o.n++; byDay.set(x.day, o); }
+  return {days:G.days, from:G.from, to:G.to, plus, minus, sum:plus.reduce((a, x) => a + x.v, 0), gone:Math.max(gone, G.tot || 0), byDay:[...byDay].sort((a, b) => b[1].v - a[1].v)};
 }
 let GAPM = 'plus';
 function gapCard(){
@@ -2541,12 +2364,13 @@ function gapCard(){
   return `<div class="card gap"><div class="pgh"><h3>Недостача и списания</h3><select id="gapM" aria-label="Что показать"><option value="plus"${GAPM === 'plus' ? ' selected' : ''}>ушло больше, чем продано</option><option value="minus"${GAPM === 'minus' ? ' selected' : ''}>продано больше, чем ушло</option></select></div>
 <div class="kp2"><div><b class="${g.sum > 0 ? 'pcx' : ''}">${rub(g.sum)}</b><span>не продано, но ушло</span></div><div><b>${g.gone ? (g.sum / g.gone * 100).toFixed(1).replace('.', ',') + '%' : '—'}</b><span>от всего расхода</span></div><div><b>${fM.format(g.plus.length)}</b><span>товаров с разницей</span></div></div>
 ${top.length ? `<p class="mute" style="margin:10px 0 4px">Больше всего: ${top.map(([k, v]) => `${esc(k)} — ${rub(v)}`).join(' · ')}</p>` : ''}
-${L.length ? `<div class="pct"><div class="pcr hd"><span>Товар</span><span class="num">Ушло</span><span class="num">Продано</span><span class="num">Разница</span></div>${L.slice(0, 30).map(x => `<div class="pcr"><span class="pcn"><b class="opn" data-i="${x.it.i}" role="button" tabindex="0">${esc(x.it.n)}</b><small>${esc(M.sups[x.it.s].short)}${x.it.gr ? ' · ' + esc(x.it.gr) : ''}</small></span><span class="num">${nf(Math.round(x.gone * 10) / 10)} ${esc(x.it.u)}</span><span class="num">${nf(Math.round(x.sold * 10) / 10)} ${esc(x.it.u)}</span><span class="num"><b class="${x.d > 0 ? 'pcx' : ''}">${x.d > 0 ? '−' : '+'}${rub(Math.abs(x.v))}</b></span></div>`).join('')}</div>${L.length > 30 ? `<p class="mute" style="margin:8px 0 0">Показаны 30 из ${fM.format(L.length)}.</p>` : ''}` : '<div class="empty-s">Таких товаров нет.</div>'}
-<p class="mute" style="margin:8px 0 0;font-size:12.5px">${GAPM === 'minus' ? 'Продано больше, чем ушло со склада: обычно это пересорт, возврат или приход, который не сразу провели в 1С.' : `За ${g.days} дн. без дней прихода. Сюда попадают списания, порча, возвраты поставщику, пересорт и пропажи — причину проверяйте в 1С.`} Разница меньше 5% не показывается. Суммы — по закупочной цене.</p></div>`;
+${g.byDay.length ? `<p class="mute" style="margin:0 0 6px">Разом за день: ${g.byDay.slice(0, 3).map(([d, o]) => `<b>${dshort(d * 864e5)}</b> — ${rub(o.v)}, ${fM.format(o.n)} тов.`).join(' · ')} — посмотрите документы 1С за эти дни.</p>` : ''}
+${L.length ? `<div class="pct"><div class="pcr hd"><span>Товар</span><span class="num">Ушло</span><span class="num">Продано</span><span class="num">Разница</span></div>${L.slice(0, 30).map(x => `<div class="pcr"><span class="pcn"><b class="opn" data-i="${x.it.i}" role="button" tabindex="0">${esc(x.it.n)}</b><small>${x.day ? `${dshort(x.day * 864e5)} разом ${nf(Math.round(x.dq * 10) / 10)} ${esc(x.it.u)} · ` : ''}${esc(M.sups[x.it.s].short)}</small></span><span class="num">${nf(Math.round(x.gone * 10) / 10)} ${esc(x.it.u)}</span><span class="num">${nf(Math.round(x.sold * 10) / 10)} ${esc(x.it.u)}</span><span class="num"><b class="${x.d > 0 ? 'pcx' : ''}">${x.d > 0 ? '−' : '+'}${rub(Math.abs(x.v))}</b></span></div>`).join('')}</div>${L.length > 30 ? `<p class="mute" style="margin:8px 0 0">Показаны 30 из ${fM.format(L.length)}.</p>` : ''}` : '<div class="empty-s">Таких товаров нет.</div>'}
+<p class="mute" style="margin:8px 0 0;font-size:12.5px">${GAPM === 'minus' ? 'Продано больше, чем ушло со склада. Обычно это свежий товар, который привозят каждый день (хлеб, фрукты), а ещё пересорт или приход, проведённый позже.' : `${g.from ? `С ${dshort(g.from * 864e5)} по ${dshort(g.to * 864e5)}, ` : `За ${g.days} дн. `}без дней прихода. Сюда попадают списания, порча, возвраты поставщику, пересорт и пропажи — причину проверяйте в 1С.`} Мелкая разница — до 5% или до двух дней продаж — не показывается. Суммы — по закупочной цене.</p></div>`;
 }
 $('an').addEventListener('change', e => { if (e.target.id === 'gapM'){ GAPM = e.target.value; renderAn(); document.querySelector('.card.gap').scrollIntoView({block:'nearest'}); } });
 {
-  const _rh = renderHist; renderHist = function(){ _rh(); document.querySelectorAll('#hist .ord[data-id] .acts').forEach(a => { if (a.querySelector('[data-send="1c"]')) return; const s = a.querySelectorAll('[data-send]'), h = '<button class="btn send" data-send="1c">Файл для 1С</button>'; if (s.length) s[s.length - 1].insertAdjacentHTML('afterend', h); else a.insertAdjacentHTML('afterbegin', h); }); };
+  const _rh = renderHist; renderHist = function(){ _rh(); document.querySelectorAll('#hist .ord[data-id] .acts').forEach(a => { if (a.querySelector('[data-send="1c"]')) return; const s = a.querySelectorAll('[data-send]'), h = '<button class="btn send" data-send="1c">Заказ в 1С</button>'; if (s.length) s[s.length - 1].insertAdjacentHTML('afterend', h); else a.insertAdjacentHTML('afterbegin', h); }); };
   const _r = render; render = function(){ _r(); if (!staleBar.demo) staleBar(M ? staleList() : []); };
   const _ran = renderAn; renderAn = function(){ _ran(); if (!M) return; const st = document.querySelector('#an .stk'), h = gapCard(); if (h){ if (st) st.insertAdjacentHTML('afterend', h); else $('an').insertAdjacentHTML('beforeend', h); } };
 }
@@ -2566,9 +2390,42 @@ document.querySelectorAll('input[type=search]').forEach(i => {
 });
 { const _r = render; render = function(){ _r(); syncClear(); }; }
 
+/* аналитика: каждый блок свёрнут до строки с главной цифрой; открытые помнятся, пока открыто приложение */
+const FOLD = new Set();
+function foldAn(){
+  const el = $('an'), kp = el.querySelector(':scope>.kp'), cards = [];
+  if (kp) el.prepend(kp);
+  el.querySelectorAll('.card').forEach(c => {
+    const h = c.querySelector(':scope>h3,:scope>.pgh>h3'); if (!h || c.querySelector(':scope>.fh')) return;
+    const bad = h.querySelector('span'), k2 = c.querySelector('.kp2>div'), no = c.querySelector(':scope>.empty-s'), nt = c.querySelector(':scope>.pgh>.mute');
+    const name = [...h.childNodes].filter(n => n !== bad).map(n => n.textContent).join('').trim(), key = (c.className.replace(/\b(card|alarm)\b/g, '').trim() || name);
+    let sub = '';
+    if (bad) sub = `<b class="${bad.className}">${bad.innerHTML}</b>`;
+    else if (k2) sub = `<b class="${k2.firstElementChild.className}">${k2.firstElementChild.innerHTML}</b> ${k2.lastElementChild.innerHTML}`;
+    else if (no) sub = esc(no.textContent.split(/[.:] /)[0].replace(/\.$/, ''));
+    else if (nt){ sub = nt.innerHTML; nt.hidden = true; }
+    const open = FOLD.has(key);
+    c.classList.add('fold'); c.classList.remove('alarm'); c.classList.toggle('open', open); c.dataset.fold = key; h.hidden = true;
+    c.insertAdjacentHTML('afterbegin', `<button type="button" class="fh" aria-expanded="${open}"><span class="ft"><span class="fn">${esc(name)}</span>${sub ? `<small>${sub}</small>` : ''}</span><i class="fc" aria-hidden="true"></i></button>`);
+    cards.push(c);
+  });
+  if (!cards.length) return;
+  const all = document.createElement('div'); all.className = 'fall'; all.innerHTML = '<button type="button" class="lnk" id="foldAll"></button>';
+  if (kp) kp.after(all); else el.prepend(all);
+  foldLabel();
+}
+function foldLabel(){ const b = $('foldAll'); if (b) b.textContent = document.querySelector('#an .fold.open') ? 'Свернуть все' : 'Раскрыть все'; }
+function foldSet(c, on){ c.classList.toggle('open', on); c.querySelector(':scope>.fh').setAttribute('aria-expanded', on); if (on) FOLD.add(c.dataset.fold); else FOLD.delete(c.dataset.fold); }
+$('an').addEventListener('click', e => {
+  const h = e.target.closest('.fh');
+  if (h){ const c = h.parentNode; foldSet(c, !c.classList.contains('open')); foldLabel(); return; }
+  if (e.target.id === 'foldAll'){ const on = !document.querySelector('#an .fold.open'); document.querySelectorAll('#an .fold').forEach(c => foldSet(c, on)); foldLabel(); }
+});
+{ const _ran = renderAn; renderAn = function(){ _ran(); if (M) foldAn(); }; }
+
 /* ---------- старт ---------- */
 render();
-idbGet('raw').then(r => { if (r && r.meta && r.nom){ RAW = r; rebuild(); if (r.gsAt) setSync(`Данные от ${dt(r.gsAt)}, обновляю…`); } }).finally(() => { syncSheet(); loadHist(); });
+idbGet('raw2').then(r => { if (r && r.meta && r.nom){ RAW = r; rebuild(); if (r.gsAt) setSync(`Данные от ${dt(r.gsAt)}, обновляю…`); } }).finally(() => { syncSheet(); loadHist(); });
 }
 </script>
 <style id="minimal">
@@ -3630,9 +3487,6 @@ html[data-ui=warm] .login{background:color-mix(in srgb,var(--w-bg) 80%,transpare
 .budget .bb em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .budget.over{border-color:color-mix(in srgb,var(--out) 55%,var(--line))}.budget.over .bb i.d{background:var(--out)}
 /* пояснение расчёта в карточке товара */
-.plan-n{margin-top:12px;padding:11px 13px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);font-size:13.5px;line-height:1.45;display:grid;gap:5px}
-.tag.ssn{background:color-mix(in srgb,var(--acc) 16%,transparent)}
-.tag.shf{background:color-mix(in srgb,var(--teal) 20%,transparent)}
 /* карточки аналитики */
 .kp2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:4px 0 6px}
 .kp2>div{background:var(--bg);border-radius:12px;padding:10px 12px}
@@ -3659,12 +3513,6 @@ html[data-ui=warm] .login{background:color-mix(in srgb,var(--w-bg) 80%,transpare
 .planbox p.mute{margin:-4px 0 6px;font-size:12.5px}
 .planbox .fld{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;margin-top:8px}
 .planbox .fld input,.planbox .fld select{font-weight:400}
-.ssr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
-.ssr .ssn{flex:1 1 160px}.ssr .ssd{display:inline-flex;align-items:center;gap:4px}.ssr .ssd input{width:74px}
-.ssr .ssg{flex:1 1 180px;width:auto}.ssr .ssk{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ssr .ssv{width:76px}
-.shr{display:flex;align-items:center;gap:8px;padding:6px 0 6px 16px;border-bottom:1px solid var(--line)}
-.shr>span,.shr>b{flex:1;min-width:0}.shr input{width:84px}
-.shr.shg{padding-left:0;margin-top:6px}
 /* история: кто сохранил, отправка */
 .ord .by{font-weight:600;color:var(--ink)}
 .btn.send{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
@@ -3697,14 +3545,9 @@ body.ro #rows tr[data-i]{cursor:default}
 </style>
 <style id="f13">
 .cmp{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.cmp>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 12px;border-top:1px solid var(--line);align-items:center;font-size:14px}
+.cmp>div{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px;padding:8px 12px;border-top:1px solid var(--line);align-items:center;font-size:14px}
 .cmp>div:first-child{border-top:0}
 .cmp>div>:not(:first-child){text-align:right}
-.cmp .ch{background:var(--bg);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
-.shr[hidden],#leadOld[hidden]{display:none}
-.dctl{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px;padding:10px 13px;border:1px solid var(--line);border-radius:12px}
-.dctl>div{flex:1;min-width:120px}.dctl small{display:block;color:var(--mute);font-size:12.5px}
-.dcin{display:inline-flex;align-items:center;gap:6px}.dcin input{width:72px;text-align:center;padding:6px!important}.dcin .btn{min-width:38px;min-height:38px;font-size:18px;padding:0}
 .cmp b{color:var(--acc)}.cmp small{display:block;color:var(--mute);font-size:11.5px}
 .abcn{display:inline-flex;gap:4px}.abcn i{font-style:normal;font-weight:700;font-size:12.5px;min-width:26px;text-align:center;padding:2px 6px;border-radius:999px}
 .abcn .a{background:color-mix(in srgb,#2f9e5b 18%,transparent)}.abcn .b{background:color-mix(in srgb,#d9a13b 22%,transparent)}.abcn .c{background:color-mix(in srgb,var(--ink) 10%,transparent)}
@@ -3720,6 +3563,27 @@ body.ro #rows tr[data-i]{cursor:default}
 .stalebar b{color:var(--out)}
 .st1c{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px;line-height:1.45}
 @media (max-width:700px){.stalebar{margin:8px 10px 10px}.card.gap .pcr>.num:nth-child(2)::before{content:'Ушло'}.card.gap .pcr>.num:nth-child(3)::before{content:'Продано'}.card.gap .pcr>.num:nth-child(4)::before{content:'Разница'}}
+</style>
+<style id="f20">
+.an .fold{padding:0!important}.an .fold:not(.open)>:not(.fh){display:none!important}
+.an .fold.open{padding:0 18px 16px!important}.an .fold :is(h3,.mute)[hidden]{display:none!important}
+.fh{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:11px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:16px}
+.an .fold.open>.fh{width:calc(100% + 36px);margin:0 -18px}
+.fh:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.fh .ft{flex:1;min-width:0}.fh .fn{display:block;font-size:16px;font-weight:600;line-height:1.3}
+.fh small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--mute)}.fh small b{font-size:inherit;font-weight:700;color:var(--ink)}.fh small b:is(.pcx,.pcbad){color:var(--out)}
+.fh small b.pcbad{background:none!important;padding:0!important;margin:0!important;border:0!important;color:var(--out)!important}
+.fc{flex:none;width:9px;height:9px;margin-right:3px;border-right:2px solid;border-bottom:2px solid;opacity:.55;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+.fold.open>.fh .fc{transform:rotate(-135deg) translate(-2px,-2px)}
+.hbt b{white-space:nowrap}
+.fall{display:flex;justify-content:flex-end;margin:-4px 4px -6px}.fall .lnk{min-height:36px;font-size:14px;cursor:pointer}
+.an,.an .two{gap:10px!important;align-items:start}
+@media (prefers-reduced-motion:reduce){.fc{transition:none}}
+@media (prefers-color-scheme:light){html[data-ui=warm]:not([data-theme]){color-scheme:light!important}}
+html[data-ui=warm][data-theme=light] :is(.tabs button[aria-selected=true],.chip[aria-pressed=true],.tile[aria-pressed=true],.sup[aria-current=true]){background:var(--w-soft)!important;color:var(--w-ink)!important;border-color:transparent!important;box-shadow:none!important}
+</style>
+<style id="fast">
+html[data-ui=warm] :not(.login){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 <div class="login" id="login" hidden role="dialog" aria-modal="true" aria-labelledby="lgT">
   <form class="lgbox" id="lgForm">
